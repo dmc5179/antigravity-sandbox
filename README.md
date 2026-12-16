@@ -35,6 +35,7 @@ oc -n agy-sandbox exec -it agy -- agy
 | `deploy/networkpolicy.yaml` | No ingress; egress to cluster DNS and to public HTTPS only (private and metadata ranges blocked) |
 | `deploy/egressfirewall.yaml` | Optional, namespace-wide: allow only Google API hosts |
 | `deploy/settings.json` | `agy` settings (`modelProvider: gemini`) |
+| `deploy/patches/avoid-gpu-nodes.yaml` | Optional: keeps the pod off nodes labeled `nvidia.com/gpu.present` (turn it on in `kustomization.yaml`) |
 
 ### Notes
 

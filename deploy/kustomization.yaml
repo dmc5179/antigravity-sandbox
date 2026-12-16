@@ -19,6 +19,10 @@ resources:
   # Optional strict egress (Google API hosts only). Namespace-wide; see file.
   # - egressfirewall.yaml
 
+# Optional: keep the pod off GPU nodes (see the file for label options).
+# patches:
+#   - path: patches/avoid-gpu-nodes.yaml
+
 configMapGenerator:
   - name: agy-settings
     files:

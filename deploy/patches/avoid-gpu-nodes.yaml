@@ -1,0 +1,24 @@
+---
+# Optional: keep the agy pod off GPU nodes. agy needs no GPU, and GPU nodes
+# are usually scarce. Enable it in kustomization.yaml under "patches".
+#
+# Matches nodes labeled by NVIDIA GPU Feature Discovery (installed by the
+# NVIDIA GPU Operator). If your GPU nodes carry a different label, change
+# the key, or use any custom label you put on the nodes, for example:
+#   oc label node <gpu-node> node-role.kubernetes.io/gpu=
+# If GPU nodes are tainted (e.g. nvidia.com/gpu:NoSchedule), this patch is
+# unnecessary: the pod has no toleration and won't schedule there anyway.
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: agy
+spec:
+  podTemplate:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: nvidia.com/gpu.present
+                    operator: DoesNotExist

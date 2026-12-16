@@ -33,15 +33,6 @@ spec:
         app.kubernetes.io/name: agy-sandbox
     spec:
       automountServiceAccountToken: false
-      # rhoai-gqdxv demo cluster rule: stay off the GPU node. Remove elsewhere.
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: node.kubernetes.io/instance-type
-                    operator: NotIn
-                    values: [g6.2xlarge]
       securityContext:
         runAsNonRoot: true
         seccompProfile:
