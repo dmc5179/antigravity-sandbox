@@ -1,0 +1,32 @@
+# yamllint disable rule:document-start rule:comments-indentation
+# OpenShell enforces this policy per sandbox. The executable path is canonical.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /var/log
+    - /proc
+    - /dev/urandom
+    - /opt
+  read_write:
+    - /tmp
+    - /dev/null
+network_policies:
+  gemini_api:
+    endpoints:
+      - host: generativelanguage.googleapis.com
+        port: 443
+        protocol: tcp
+    binaries:
+      - path: /opt/agy/antigravity
+  # Uncomment to permit the agy executable to reach GitHub.
+  # github:
+  #   endpoints:
+  #     - host: github.com
+  #       port: 443
+  #       protocol: tcp
+  #   binaries:
+  #     - path: /opt/agy/antigravity

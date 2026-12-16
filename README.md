@@ -21,21 +21,40 @@ group 0. On first run, `agy-wrapper.sh` copies `/etc/agy/settings.json`
 
 ## Deploy
 
+Four deployment modes share the same agy image. The RHOAI workbench remains a
+separate path under `workbench/` and `deploy/workbench/`.
+
+| Mode | Command |
+|---|---|
+| Sandbox only | `./deploy.sh apply` |
+| Sandbox + OpenShell | `./deploy.sh --openshell apply` |
+| Sandbox + Kata | `./deploy.sh --kata apply` |
+| OpenShell + Kata | `./deploy.sh --openshell --kata apply` |
+
+For the direct Sandbox modes, create the namespace and API-key Secret first:
+
 ```bash
 oc new-project agy-sandbox
 oc -n agy-sandbox create secret generic gemini-api-key \
   --from-literal=GEMINI_API_KEY="$GEMINI_API_KEY"
-oc apply -k deploy/
+./deploy.sh apply
 oc -n agy-sandbox exec -it agy -- agy
 ```
 
+`deploy.sh` also supports `delete` and fully offline `render` actions. Add
+`--egress-firewall` for a namespace-wide Google API allowlist, `--avoid-gpu`
+to keep the direct Sandbox off GPU nodes, `--namespace NS` to override the
+mode's namespace, or `--image IMG` to override the pinned default. OpenShell's
+per-sandbox policy is its primary egress control; its EgressFirewall option is
+an additional namespace-wide layer.
+
 | File | Purpose |
 |---|---|
-| `deploy/sandbox.yaml` | Bare `Sandbox`, with PVCs for HOME and `/workspace`, the key from a Secret, and `sleep infinity` as the main process |
-| `deploy/networkpolicy.yaml` | No ingress; egress to cluster DNS and to public HTTPS only (private and metadata ranges blocked) |
-| `deploy/egressfirewall.yaml` | Optional, namespace-wide: allow only Google API hosts |
-| `deploy/settings.json` | `agy` settings (`modelProvider: gemini`) |
-| `deploy/patches/avoid-gpu-nodes.yaml` | Optional: keeps the pod off nodes labeled `nvidia.com/gpu.present` (turn it on in `kustomization.yaml`) |
+| `deploy/base/` | Mode 1 manifests: bare `Sandbox`, NetworkPolicy, and agy settings in namespace `agy-sandbox` |
+| `deploy/components/` | Optional Kustomize Components for Kata, strict egress, and GPU-node avoidance |
+| `deploy/kata/` | Admin-installed, cluster-scoped Kata infrastructure and ordered install/teardown guide |
+| `deploy/openshell/` | OpenShell policy, gateway Kata values, environment template, and install guide |
+| `deploy/workbench/` | Separate RHOAI workbench deployment; not used by `deploy.sh` |
 
 ### Notes
 
@@ -48,9 +67,9 @@ oc -n agy-sandbox exec -it agy -- agy
 
 ## Possible next steps
 
-- Agent Sandbox with Kata (`runtimeClassName: kata` / `kata-remote`)
-- OpenShell (RHOAI Developer Preview) for egress policy per sandbox
-- An RHOAI workbench image with `agy` installed
+- Run a real Gemini call (every test used a placeholder key).
+- Try OpenShell policy protocol `rest` (L7) for `agy`; only `tcp` has been tested.
+- Kata peer pods (`kata-remote`) instead of nested virtualization.
 
 ## Test results
 
@@ -61,3 +80,10 @@ The test used a placeholder key, so a real model call wasn't covered. See
 `agy`'s own `--sandbox` mode doesn't work under `restricted-v2`, because the
 pod isn't allowed to create a user namespace. The OpenShift sandbox already
 isolates the pod.
+
+All four modes and the RHOAI workbench were later tested on the same cluster:
+OpenShell on runc, sandbox on Kata (32/32, running in its own VM), OpenShell on
+Kata, and the workbench (6/6). See
+[docs/test-results-modes.md](docs/test-results-modes.md). That file also covers
+the two fixes these modes need: the EgressFirewall rule for OpenShell and the
+1Gi memory limit for the Kata operator.

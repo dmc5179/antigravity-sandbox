@@ -16,9 +16,6 @@ spec:
     - type: Allow
       to:
         dnsName: generativelanguage.googleapis.com
-    - type: Allow
-      to:
-        dnsName: oauth2.googleapis.com
     # Uncomment to let the agent clone from GitHub.
     # - type: Allow
     #   to:

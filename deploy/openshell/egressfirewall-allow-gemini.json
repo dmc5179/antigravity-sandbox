@@ -1,0 +1,3 @@
+[
+  {"op": "add", "path": "/spec/egress/0", "value": {"type": "Allow", "to": {"dnsName": "generativelanguage.googleapis.com"}, "ports": [{"protocol": "TCP", "port": 443}]}}
+]

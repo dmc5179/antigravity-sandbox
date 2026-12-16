@@ -1,6 +1,6 @@
 ---
 # Optional: keep the agy pod off GPU nodes. agy needs no GPU, and GPU nodes
-# are usually scarce. Enable it in kustomization.yaml under "patches".
+# are usually scarce. Enable it with deploy.sh --avoid-gpu.
 #
 # Matches nodes labeled by NVIDIA GPU Feature Discovery (installed by the
 # NVIDIA GPU Operator). If your GPU nodes carry a different label, change

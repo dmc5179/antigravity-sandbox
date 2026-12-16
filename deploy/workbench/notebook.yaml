@@ -1,0 +1,84 @@
+---
+apiVersion: kubeflow.org/v1
+kind: Notebook
+metadata:
+  name: agy
+  annotations:
+    notebooks.opendatahub.io/inject-auth: "true"
+    notebooks.opendatahub.io/last-image-selection: quay.io/danclark/agy-sandbox@sha256:d9546a6886aa99126bb2ed0170e268c5ff31b878965a3218c58f230ec300bd5e
+    opendatahub.io/image-display-name: Antigravity Code Server
+    openshift.io/description: Code-server workbench with the Google Antigravity CLI
+    openshift.io/display-name: Antigravity Code Server
+  labels:
+    app: agy
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/odh-managed: "true"
+spec:
+  template:
+    spec:
+      containers:
+        - name: agy
+          image: quay.io/danclark/agy-sandbox@sha256:d9546a6886aa99126bb2ed0170e268c5ff31b878965a3218c58f230ec300bd5e
+          imagePullPolicy: IfNotPresent
+          workingDir: /opt/app-root/src
+          env:
+            - name: NB_PREFIX
+              value: /notebook/agy-workbench/agy
+            - name: JUPYTER_IMAGE
+              value: quay.io/danclark/agy-sandbox@sha256:d9546a6886aa99126bb2ed0170e268c5ff31b878965a3218c58f230ec300bd5e
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api-key
+                  key: GEMINI_API_KEY
+                  optional: true
+          ports:
+            - name: notebook-port
+              containerPort: 8888
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /notebook/agy-workbench/agy/api
+              port: notebook-port
+              scheme: HTTP
+            initialDelaySeconds: 10
+            timeoutSeconds: 1
+            periodSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /notebook/agy-workbench/agy/api
+              port: notebook-port
+              scheme: HTTP
+            initialDelaySeconds: 10
+            timeoutSeconds: 1
+            periodSeconds: 5
+            successThreshold: 1
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          volumeMounts:
+            - name: home
+              mountPath: /opt/app-root/src
+            - name: agy-settings
+              mountPath: /etc/agy
+              readOnly: true
+            - name: shm
+              mountPath: /dev/shm
+      enableServiceLinks: false
+      volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: agy-workbench-home
+        - name: agy-settings
+          configMap:
+            name: agy-settings
+        - name: shm
+          emptyDir:
+            medium: Memory

@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly DEFAULT_IMAGE="quay.io/danclark/agy-sandbox:1.5.32"
+readonly OPEN_SHELL_NAMESPACE="openshell-agy"
+readonly OPEN_SHELL_RELEASE="openshell"
+
+usage() {
+  cat <<'EOF'
+Usage: ./deploy.sh [--kata] [--openshell] [--egress-firewall] [--avoid-gpu]
+                   [--namespace NS] [--image IMG] [--dry-run]
+                   {apply|delete|render}
+EOF
+}
+
+kata=false
+open_shell=false
+egress_firewall=false
+avoid_gpu=false
+dry_run=false
+namespace=""
+image="$DEFAULT_IMAGE"
+
+while (($# > 0)); do
+  case "$1" in
+    --kata) kata=true ;;
+    --openshell) open_shell=true ;;
+    --egress-firewall) egress_firewall=true ;;
+    --avoid-gpu) avoid_gpu=true ;;
+    --dry-run) dry_run=true ;;
+    --namespace)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      namespace=$2
+      shift
+      ;;
+    --image)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      image=$2
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    apply|delete|render)
+      [[ -z ${action:-} ]] || { usage >&2; exit 2; }
+      action=$1
+      ;;
+    *)
+      printf 'Unknown argument: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+[[ -n ${action:-} ]] || { usage >&2; exit 2; }
+if [[ -z $namespace ]]; then
+  if $open_shell; then
+    namespace=$OPEN_SHELL_NAMESPACE
+  else
+    namespace=agy-sandbox
+  fi
+fi
+[[ $namespace =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || {
+  printf 'Invalid namespace: %s\n' "$namespace" >&2
+  exit 2
+}
+[[ $image =~ ^[A-Za-z0-9._/@:+-]+$ ]] || {
+  printf 'Image contains unsupported characters: %s\n' "$image" >&2
+  exit 2
+}
+if [[ $image != *@sha256:* && ${image##*/} != *:* ]]; then
+  printf 'Image must include a tag or sha256 digest: %s\n' "$image" >&2
+  exit 2
+fi
+
+print_command() {
+  printf '%q ' "$@"
+  printf '\n'
+}
+
+check_runtime_class() {
+  if ! oc get runtimeclass openshell-kata >/dev/null 2>&1; then
+    printf 'RuntimeClass openshell-kata is missing; follow deploy/kata/README.md.\n' >&2
+    exit 1
+  fi
+}
+
+check_gateway_kata() {
+  local values
+  if ! values=$(helm get values -n "$namespace" "$OPEN_SHELL_RELEASE" -o json 2>/dev/null) ||
+    ! jq -e '.server.defaultRuntimeClassName == "openshell-kata"' <<<"$values" >/dev/null; then
+    printf 'OpenShell must be installed with deploy/openshell/values-kata.yaml; see deploy/openshell/README.md.\n' >&2
+    exit 1
+  fi
+}
+
+ensure_gateway_egress() {
+  # The installer's EgressFirewall ends with Deny 0.0.0.0/0. Without the Google
+  # rules, agy times out with no supervisor denial. Patch, never replace or
+  # delete: the same object also allows Keycloak, MaaS and the control plane.
+  if oc -n "$namespace" get egressfirewall default -o json 2>/dev/null |
+    jq -e '.spec.egress[] | select(.to.dnsName == "generativelanguage.googleapis.com")' >/dev/null; then
+    return
+  fi
+  if $egress_firewall; then
+    oc -n "$namespace" patch egressfirewall default --type json \
+      --patch-file deploy/openshell/egressfirewall-allow-gemini.json
+  else
+    printf 'WARNING: EgressFirewall default in %s does not allow generativelanguage.googleapis.com;\n' "$namespace" >&2
+    printf '         agy will time out. Rerun with --egress-firewall or see deploy/openshell/README.md.\n' >&2
+  fi
+}
+
+run_openshell() {
+  local policy=deploy/openshell/policy-agy.yaml
+  # HOME must expand in the sandbox, not in this deployment shell.
+  # shellcheck disable=SC2016
+  local sandbox_command='mkdir -p "$HOME/.gemini/antigravity-cli" && printf '\''%s\n'\'' '\''{"modelProvider":"gemini"}'\'' > "$HOME/.gemini/antigravity-cli/settings.json" && exec sleep infinity'
+
+  if $dry_run || [[ $action == render ]]; then
+    if $kata; then
+      print_command oc get runtimeclass openshell-kata
+      print_command helm get values -n "$namespace" "$OPEN_SHELL_RELEASE" -o json
+    fi
+    case "$action" in
+      apply|render)
+        print_command openshell sandbox create --name agy --from "$image" \
+          --policy "$policy" --env 'GEMINI_API_KEY=<from-environment>' \
+          --detach -- bash -c "$sandbox_command"
+        if $egress_firewall; then
+          print_command oc -n "$namespace" patch egressfirewall default --type json \
+            --patch-file deploy/openshell/egressfirewall-allow-gemini.json
+        fi
+        ;;
+      delete)
+        print_command openshell sandbox delete agy
+        ;;
+    esac
+    return
+  fi
+
+  command -v openshell >/dev/null 2>&1 || {
+    printf 'The openshell CLI is required; see deploy/openshell/README.md.\n' >&2
+    exit 1
+  }
+  if $kata; then
+    check_runtime_class
+    check_gateway_kata
+  fi
+  case "$action" in
+    apply)
+      [[ -n ${GEMINI_API_KEY:-} ]] || {
+        printf 'GEMINI_API_KEY must be set for OpenShell apply.\n' >&2
+        exit 1
+      }
+      ensure_gateway_egress
+      openshell sandbox create --name agy --from "$image" --policy "$policy" \
+        --env "GEMINI_API_KEY=$GEMINI_API_KEY" --detach -- bash -c "$sandbox_command"
+      ;;
+    delete)
+      # Leave the gateway's EgressFirewall alone; other sandboxes share it.
+      openshell sandbox delete agy
+      ;;
+  esac
+}
+
+write_overlay() {
+  local overlay=deploy/.overlay/kustomization.yaml
+  local image_name image_value image_field
+  if [[ $image == *@sha256:* ]]; then
+    image_name=${image%@*}
+    image_value=${image#*@}
+    image_field=digest
+  else
+    image_name=${image%:*}
+    image_value=${image##*:}
+    image_field=newTag
+  fi
+  mkdir -p deploy/.overlay
+  {
+    printf '%s\n' '---' 'apiVersion: kustomize.config.k8s.io/v1beta1' \
+      'kind: Kustomization' "namespace: $namespace" 'resources:' '  - ../base'
+    if $kata || $egress_firewall || $avoid_gpu; then
+      printf '%s\n' 'components:'
+      $kata && printf '%s\n' '  - ../components/kata'
+      $egress_firewall && printf '%s\n' '  - ../components/egress-firewall'
+      $avoid_gpu && printf '%s\n' '  - ../components/avoid-gpu'
+    fi
+    printf '%s\n' 'images:' "  - name: \"$DEFAULT_IMAGE\"" \
+      "    newName: \"$image_name\"" "    $image_field: \"$image_value\""
+  } >"$overlay"
+}
+
+run_direct() {
+  write_overlay
+  if $kata && [[ $action != render ]]; then
+    if $dry_run; then
+      print_command oc get runtimeclass openshell-kata
+    else
+      check_runtime_class
+    fi
+  fi
+  if $dry_run; then
+    case "$action" in
+      render) print_command oc kustomize deploy/.overlay ;;
+      apply) print_command oc apply -k deploy/.overlay ;;
+      delete) print_command oc delete -k deploy/.overlay --ignore-not-found ;;
+    esac
+    return
+  fi
+  case "$action" in
+    render) oc kustomize deploy/.overlay ;;
+    apply) oc apply -k deploy/.overlay ;;
+    delete) oc delete -k deploy/.overlay --ignore-not-found ;;
+  esac
+}
+
+if $open_shell; then
+  run_openshell
+else
+  run_direct
+fi

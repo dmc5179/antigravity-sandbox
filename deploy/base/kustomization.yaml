@@ -6,7 +6,7 @@
 #   oc -n agy-sandbox create secret generic gemini-api-key \
 #     --from-literal=GEMINI_API_KEY="$GEMINI_API_KEY"
 # Then:
-#   oc apply -k deploy/
+#   ./deploy.sh apply
 #   oc -n agy-sandbox exec -it agy -- agy
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -16,12 +16,6 @@ namespace: agy-sandbox
 resources:
   - sandbox.yaml
   - networkpolicy.yaml
-  # Optional strict egress (Google API hosts only). Namespace-wide; see file.
-  # - egressfirewall.yaml
-
-# Optional: keep the pod off GPU nodes (see the file for label options).
-# patches:
-#   - path: patches/avoid-gpu-nodes.yaml
 
 configMapGenerator:
   - name: agy-settings

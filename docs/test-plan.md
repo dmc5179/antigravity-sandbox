@@ -34,7 +34,7 @@ Each step lists the pass condition. Save the output to `test-results/`.
 2. **Secret** (Dan):
    `oc -n agy-sandbox create secret generic gemini-api-key --from-literal=GEMINI_API_KEY=...`
    If there's no key yet, create it with a placeholder. Steps 3-6 and 8 still run.
-3. **Deploy**: `oc apply -k deploy/`
+3. **Deploy**: `oc apply -k deploy/base/`
    Pass: the Sandbox reports Ready, pod `agy` is Running, PVCs `home-agy`
    and `workspace-agy` (or whatever names the controller gives them) are Bound,
    and the pod is not on the GPU node.
@@ -58,7 +58,8 @@ Each step lists the pass condition. Save the output to `test-results/`.
    `spec.operatingMode: Suspended` then `Running`.
    Pass: the controller recreates the pod, and a file written earlier to
    `/workspace` and `~/.gemini/antigravity-cli/settings.json` is still there.
-9. **EgressFirewall (optional)**: `oc apply -f deploy/egressfirewall.yaml`
+9. **EgressFirewall (optional)**:
+   `oc apply -f deploy/components/egress-firewall/egressfirewall.yaml`
    Pass: the Google API still works and step 7 still succeeds;
    `curl https://github.com` is blocked. If step 7 fails, collect the hosts
    `agy` tries to reach (`agy --log-file`) and record them for the allowlist.

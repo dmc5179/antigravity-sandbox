@@ -1,0 +1,99 @@
+# Test results: OpenShell, Kata and RHOAI workbench modes
+
+Measured 2026-12-16 on OpenShift 4.22 (FIPS, OVN-Kubernetes, AWS). Versions:
+Agent Sandbox 0.9.0, OpenShift sandboxed containers 1.14.0 (Kata with nested
+virtualization on one m8i.2xlarge node), OpenShell gateway chart 0.1.7
+(`0.1.7-rhaiv.0`) with CLI 0.1.7, and RHOAI 3.5. Every run used a placeholder
+Gemini key. Google's `API_KEY_INVALID` reply shows the request got through,
+but no run tested a real model answer. Mode 1 (plain sandbox on runc) is in
+[test-results.md](test-results.md).
+
+| Mode | Command | Result |
+|---|---|---|
+| 2. Sandbox + OpenShell (runc) | `./deploy.sh --openshell apply` | Works, after the EgressFirewall fix below |
+| 3. Sandbox + Kata | `./deploy.sh --kata apply` | 32/32 |
+| 4. OpenShell + Kata | `./deploy.sh --openshell --kata apply` | Works |
+| RHOAI workbench | `oc apply -k deploy/workbench/` | 6/6 |
+
+## Mode 2: OpenShell on runc
+
+- Each sandbox runs as two pods: the workload pod (the `agent` container plus
+  bootstrap and workspace init containers) and a separate supervisor pod. Both
+  run under `restricted-v2`.
+- Network policy is enforced per binary by the supervisor, which intercepts
+  traffic transparently (no proxy environment variables). Only
+  `/opt/agy/antigravity` may reach `generativelanguage.googleapis.com:443`.
+  `curl` to the same host gets
+  `DENIED /usr/bin/curl -> generativelanguage.googleapis.com:443 [transparent_tcp_policy_denied]`.
+  `github.com` gets `NET:REFUSE [policy_dns_ineligible]`.
+- Protocol `tcp` works. OpenShell 0.1.7 rejects `tls`. The policy is attached at
+  `sandbox create`, so changing it means recreating the sandbox.
+- The default filesystem policy blocked running `/opt/agy/antigravity`, so the
+  policy adds `/opt` as read-only.
+- **EgressFirewall:** the OpenShell installer adds a namespace EgressFirewall
+  that ends with `Deny 0.0.0.0/0`. Even after the sandbox policy allowed `agy`,
+  OVN dropped its packets, so `agy` timed out with no denial in the supervisor
+  log. Adding an Allow rule for `generativelanguage.googleapis.com` above the
+  Deny fixed it (`deploy/openshell/egressfirewall-allow-gemini.json`). Rerunning
+  the installer drops the rule, so apply it again after every install.
+- `agy` also tries to reach `play.googleapis.com`, probably for telemetry, but
+  works without it, so that host stays blocked.
+
+## Mode 3: plain Agent Sandbox on Kata
+
+- The pod is scheduled only on the Kata node, using RuntimeClass `openshell-kata`
+  (handler `kata`, overhead 250m CPU and 350Mi memory, nodeSelector
+  `agy.kata/pool=true`, toleration for the `kata` taint), under `restricted-v2`.
+- **Proof it runs in a VM:**
+  - The container can read a boot log starting at `0.000000` with the Kata
+    guest kernel command line, which a `restricted-v2` container could never do
+    for the host.
+  - `MemTotal` is about 4 GiB, while the node has 32 GiB.
+  - The guest runs the same RHEL kernel build as the host. That's normal for
+    OpenShift sandboxed containers on RHCOS.
+- **Speed:** the pod was Ready in 20 s, against 21 s on runc. After the pod was
+  deleted, the controller recreated it and it was Ready in 28 s, with the PVC
+  data intact.
+- **Same as runc:** the NetworkPolicy results were identical, and the
+  placeholder key got `API_KEY_INVALID`.
+
+## Mode 4: OpenShell on Kata
+
+- OpenShell 0.1.7 can't set a RuntimeClass per sandbox, so Kata has to be the
+  gateway-wide default:
+  `helm upgrade openshell ... --reuse-values --set server.defaultRuntimeClassName=openshell-kata`
+  (`deploy/openshell/values-kata.yaml`). After that, every sandbox from that
+  gateway runs on Kata.
+- The workload pod ran on the Kata node with `openshell-kata`, while the
+  supervisor pod stayed on a regular worker. Inside the sandbox, `MemTotal` was
+  1.9 GiB and the guest boot log was visible.
+- `agy` reached Gemini (`API_KEY_INVALID` in under 3 s), `curl` to Google and
+  GitHub was denied, and the supervisor log showed no nftables errors.
+
+## RHOAI workbench
+
+- The image is `workbench/Containerfile`: the public UBI 9 based ODH code-server
+  image (`odh-workbench-codeserver-datascience-cpu-py312-ubi9:3.5-v1.46`, pinned
+  by digest) with `agy` added. Using that base instead of the RHOAI
+  `registry.redhat.io` image means the result can be pushed to a public
+  registry.
+- The `Notebook` CR is created directly in a project namespace, without
+  registering an image in `redhat-ods-applications`. The workbench controller
+  injects the `kube-rbac-proxy` auth sidecar, and the workbench shows up in the
+  dashboard.
+- `agy` 1.5.32 ran as an arbitrary UID with GID 0, the home PVC was writable,
+  and the settings file was copied in. Google rejected the placeholder key with
+  `API_KEY_INVALID`.
+
+## Installing Kata: lessons
+
+- The OpenShift sandboxed containers 1.14.0 controller was OOMKilled at its
+  default 256Mi limit right after leader election. As a result, the KataConfig
+  never reconciled and its status stayed empty. Raising the limit to 1Gi with
+  `spec.config.resources` on the Subscription fixed it
+  (`deploy/kata/osc-namespace-operatorgroup-subscription.yaml`).
+- The dedicated MachineSet, its taint and the `kataConfigPoolSelector`
+  (`agy.kata/pool=true`) kept the rollout to one node. Only that node rebooted,
+  and the existing workers, masters and GPU node never cordoned or rebooted.
+- Use Manual InstallPlan approval, and approve only the sandboxed containers
+  InstallPlan, by name.
