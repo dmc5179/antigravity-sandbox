@@ -4,3 +4,6 @@
 *secret*.json
 *pull-secret*
 settings.local.json
+
+# Raw test logs (contain cluster-internal details)
+test-results/

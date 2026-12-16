@@ -51,3 +51,13 @@ oc -n agy-sandbox exec -it agy -- agy
 - Agent Sandbox with Kata (`runtimeClassName: kata` / `kata-remote`)
 - OpenShell (RHOAI Developer Preview) for egress policy per sandbox
 - An RHOAI workbench image with `agy` installed
+
+## Test results
+
+The plain Agent Sandbox deployment was tested on OpenShift 4.22 (FIPS,
+OVN-Kubernetes, AWS) with Agent Sandbox 0.9.0 and passed 34 of 34 checks.
+The test used a placeholder key, so a real model call wasn't covered. See
+[docs/test-results.md](docs/test-results.md) and [docs/test-plan.md](docs/test-plan.md).
+`agy`'s own `--sandbox` mode doesn't work under `restricted-v2`, because the
+pod isn't allowed to create a user namespace. The OpenShift sandbox already
+isolates the pod.
