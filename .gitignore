@@ -1,0 +1,6 @@
+# Local secrets and credentials
+*.env
+.env
+*secret*.json
+*pull-secret*
+settings.local.json
