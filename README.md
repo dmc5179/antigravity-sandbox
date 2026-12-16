@@ -5,6 +5,29 @@ Run Google's Antigravity CLI (`agy`) in an
 (Red Hat build of Agent Sandbox 0.9.0, Technology Preview), using the Gemini
 API key in headless mode.
 
+## Quick start
+
+```bash
+./build.sh                        # build the sandbox image and smoke-test it
+./build.sh all push               # build, test and push both images
+
+./deploy.sh apply                                 # Agent Sandbox only
+./deploy.sh --kata apply                          # Agent Sandbox on Kata
+./deploy.sh --openshell apply                     # OpenShell-managed sandbox
+./deploy.sh --openshell --kata apply              # OpenShell-managed sandbox on Kata
+./deploy.sh [flags] render | delete               # preview, or remove
+oc apply -k deploy/workbench/                     # RHOAI workbench (separate path)
+```
+
+`deploy.sh` deploys `agy` itself. Kata and OpenShell are cluster-wide
+prerequisites that an admin installs once:
+- Kata: [deploy/kata/README.md](deploy/kata/README.md)
+- OpenShell: [deploy/openshell/README.md](deploy/openshell/README.md)
+
+`--kata` checks that the `openshell-kata` RuntimeClass exists, and
+`--openshell --kata` checks that the gateway's default RuntimeClass is
+`openshell-kata`.
+
 ## Image
 
 The `Containerfile` builds on UBI 9 minimal. The `agy` release is pinned and
@@ -14,9 +37,7 @@ group 0. On first run, `agy-wrapper.sh` copies `/etc/agy/settings.json`
 (a ConfigMap in the cluster) into `~/.gemini/antigravity-cli/`.
 
 ```bash
-./build.sh          # build, then smoke-test as a random UID
-./build.sh run      # interactive local session (export GEMINI_API_KEY first)
-./build.sh push     # build, test, push to quay.io/danclark/agy-sandbox
+./build.sh [sandbox|workbench|all] [test|push|run]   # default: sandbox test
 ```
 
 ## Deploy
