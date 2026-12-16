@@ -1,25 +1,64 @@
-FROM registry.access.redhat.com/ubi9/ubi:latest
+# Antigravity CLI (agy) image for OpenShift Agent Sandbox.
+#
+# Works under the restricted-v2 SCC: OpenShift runs the container as an
+# arbitrary UID with GID 0, so nothing depends on a named user's home.
+# The agy binary is pinned and checksum-verified at build time; it is not
+# writable at runtime, so agy's background self-update cannot change it.
+#
+# Update the pin from:
+#   https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json
 
-# Install required tools for the installer, TLS verification, and agent file/git operations
-# Note: curl-minimal is pre-installed in ubi9, so --allowerasing replaces it with full curl if needed
-RUN dnf install -y --allowerasing \
-    curl \
-    tar \
-    gzip \
-    git \
-    ca-certificates \
-    && dnf clean all
+# --- Stage 1: download and verify the agy release -----------------------------
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest AS fetch
 
-# Create a non-root user (recommended when running autonomous agents)
-RUN useradd -m -s /bin/bash devuser
-USER devuser
-WORKDIR /home/devuser
+ARG AGY_VERSION=1.5.32
+ARG AGY_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/linux-x64/cli_linux_x64.tar.gz
+ARG AGY_SHA512=f6ad9a71eaedf44327e9923336b5997566d2c42a960871b7dc900b38fd6a8087b37f5d2a69d155ef885292c76de655cd70d0c4c29c9e0f5592bb7f6895125545
 
-# Install Antigravity CLI (agy)
-RUN curl -fsSL https://antigravity.google/cli/install.sh | bash
+RUN microdnf install -y tar gzip && microdnf clean all
+RUN curl -fsSL -o /tmp/agy.tar.gz "${AGY_URL}" \
+    && echo "${AGY_SHA512}  /tmp/agy.tar.gz" | sha512sum -c - \
+    && mkdir -p /opt/agy \
+    && tar -xzf /tmp/agy.tar.gz -C /opt/agy antigravity \
+    && chmod 0755 /opt/agy/antigravity
 
-# Add the default local binary path to PATH
-ENV PATH="/home/devuser/.local/bin:${PATH}"
+# --- Stage 2: runtime ------------------------------------------------------------
+FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
+
+ARG AGY_VERSION=1.5.32
+LABEL name="agy-sandbox" \
+      summary="Google Antigravity CLI for OpenShift Agent Sandbox" \
+      io.k8s.description="Google Antigravity CLI (agy) on UBI 9, arbitrary-UID friendly" \
+      agy.version="${AGY_VERSION}"
+
+# Tools agy's agent commonly shells out to. git-core avoids pulling in perl.
+RUN microdnf install -y \
+        git-core \
+        tar \
+        gzip \
+        findutils \
+        diffutils \
+        which \
+        less \
+        procps-ng \
+        ca-certificates \
+    && microdnf clean all
+
+COPY --from=fetch /opt/agy/antigravity /opt/agy/antigravity
+COPY agy-wrapper.sh /usr/local/bin/agy
+
+# HOME and /workspace must be writable by any UID in group 0.
+# In the sandbox both are replaced by PVCs; these directories cover plain runs.
+RUN mkdir -p /home/agy /workspace \
+    && chgrp -R 0 /home/agy /workspace \
+    && chmod -R g=u /home/agy /workspace \
+    && chmod 0755 /usr/local/bin/agy
+
+ENV HOME=/home/agy \
+    AGY_SETTINGS_SEED=/etc/agy/settings.json
 
 WORKDIR /workspace
-CMD ["agy"]
+USER 1001
+
+# Keep the pod alive; users run agy interactively with `oc exec -it <pod> -- agy`.
+CMD ["sleep", "infinity"]

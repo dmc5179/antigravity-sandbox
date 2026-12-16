@@ -1,0 +1,81 @@
+---
+# A bare Sandbox (no SandboxTemplate), so the operator generates no
+# NetworkPolicy and does not rewrite pod DNS. Egress is controlled by
+# networkpolicy.yaml, which selects the app label set below. Agent Sandbox
+# 0.9.0 template-generated policies select a label that never reaches the pod.
+#
+# The pod name equals the Sandbox name: oc exec -it agy -- agy
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: agy
+spec:
+  volumeClaimTemplates:
+    # HOME: agy settings, sign-in state, conversations.
+    - metadata:
+        name: home
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+    # Project files the agent works on.
+    - metadata:
+        name: workspace
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+  podTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agy-sandbox
+    spec:
+      automountServiceAccountToken: false
+      # rhoai-gqdxv demo cluster rule: stay off the GPU node. Remove elsewhere.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node.kubernetes.io/instance-type
+                    operator: NotIn
+                    values: [g6.2xlarge]
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agy
+          image: quay.io/danclark/agy-sandbox:1.5.32
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "infinity"]
+          env:
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api-key
+                  key: GEMINI_API_KEY
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: home
+              mountPath: /home/agy
+            - name: workspace
+              mountPath: /workspace
+            - name: agy-settings
+              mountPath: /etc/agy
+              readOnly: true
+      volumes:
+        - name: agy-settings
+          configMap:
+            name: agy-settings

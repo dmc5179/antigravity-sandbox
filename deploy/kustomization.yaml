@@ -1,0 +1,28 @@
+---
+# Deploy agy into an Agent Sandbox (Red Hat build of Agent Sandbox 0.9.0).
+#
+# Prerequisites:
+#   oc new-project agy-sandbox
+#   oc -n agy-sandbox create secret generic gemini-api-key \
+#     --from-literal=GEMINI_API_KEY="$GEMINI_API_KEY"
+# Then:
+#   oc apply -k deploy/
+#   oc -n agy-sandbox exec -it agy -- agy
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: agy-sandbox
+
+resources:
+  - sandbox.yaml
+  - networkpolicy.yaml
+  # Optional strict egress (Google API hosts only). Namespace-wide; see file.
+  # - egressfirewall.yaml
+
+configMapGenerator:
+  - name: agy-settings
+    files:
+      - settings.json
+
+generatorOptions:
+  disableNameSuffixHash: true

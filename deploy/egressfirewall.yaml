@@ -1,0 +1,28 @@
+---
+# OVN-Kubernetes EgressFirewall: allow only Google API hosts out of the
+# cluster. It applies to EVERY pod in the namespace (one per namespace, and
+# it must be named "default"), so keep agy in its own namespace.
+#
+# The host list is a starting point, not verified: watch for failed
+# connections and add hosts as needed. agy's self-update hosts
+# (*.run.app, storage.googleapis.com) are deliberately not allowed; the
+# image pins the version instead.
+apiVersion: k8s.ovn.org/v1
+kind: EgressFirewall
+metadata:
+  name: default
+spec:
+  egress:
+    - type: Allow
+      to:
+        dnsName: generativelanguage.googleapis.com
+    - type: Allow
+      to:
+        dnsName: oauth2.googleapis.com
+    # Uncomment to let the agent clone from GitHub.
+    # - type: Allow
+    #   to:
+    #     dnsName: github.com
+    - type: Deny
+      to:
+        cidrSelector: 0.0.0.0/0

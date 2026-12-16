@@ -1,0 +1,40 @@
+---
+# No ingress to the agy pod (access is via oc exec, which goes through the
+# API server and kubelet, not the pod network).
+# Egress: cluster DNS, plus HTTPS to the public internet only. Private,
+# link-local (cloud metadata) and CGNAT ranges are excluded so the agent
+# cannot reach cluster services or node/cloud internals.
+# A NetworkPolicy cannot allow by hostname; for a Google-only allowlist use
+# egressfirewall.yaml as well.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agy-sandbox-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: agy-sandbox
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+          podSelector:
+            matchLabels:
+              dns.operator.openshift.io/daemonset-dns: default
+      ports:
+        - {port: 5353, protocol: UDP}
+        - {port: 5353, protocol: TCP}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - {port: 443, protocol: TCP}
