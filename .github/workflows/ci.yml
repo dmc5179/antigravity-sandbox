@@ -51,7 +51,7 @@ jobs:
       - name: Install pinned manifest tools
         run: |
           curl --fail --location --silent --show-error \
-            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION#v}_linux_amd64.tar.gz" \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" \
             | sudo tar --extract --gzip --directory /usr/local/bin kustomize
           sudo curl --fail --location --silent --show-error \
             --output /usr/local/bin/yq \
