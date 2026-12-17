@@ -26,4 +26,4 @@ endpoints:
     protocol: rest
     access: read-write
     enforcement: enforce
-binaries: [/opt/agy/antigravity]
+binaries: [/usr/local/lib/agy/antigravity]

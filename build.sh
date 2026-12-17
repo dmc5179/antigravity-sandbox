@@ -74,6 +74,8 @@ smoke_test() {
         "${image}" -c '
             set -e
             id
+            test -x /usr/local/lib/agy/antigravity
+            test ! -e /opt/"agy"
             agy --version
             agy --help >/dev/null
             test -f "$HOME/.gemini/antigravity-cli/settings.json"

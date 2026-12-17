@@ -1,8 +1,9 @@
 # Upgrading agy
 
 The image pins the Google Antigravity CLI version and verifies its SHA512 during
-the build. Although agy checks for updates in the background, `/opt/agy` is
-read-only at runtime, so the pinned binary continues to run. Pinning makes image
+the build. Although agy checks for updates in the background,
+`/usr/local/lib/agy/antigravity` is root-owned and read-only to the runtime
+user, so the pinned binary continues to run. Pinning makes image
 builds reproducible and ensures that downloaded releases are checksum-verified.
 
 1. Check the upstream manifest without changing files:

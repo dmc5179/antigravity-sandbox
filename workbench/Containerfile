@@ -10,9 +10,9 @@ ARG AGY_SHA512=f6ad9a71eaedf44327e9923336b5997566d2c42a960871b7dc900b38fd6a8087b
 RUN microdnf install -y tar gzip && microdnf clean all
 RUN curl -fsSL -o /tmp/agy.tar.gz "${AGY_URL}" \
     && echo "${AGY_SHA512}  /tmp/agy.tar.gz" | sha512sum -c - \
-    && mkdir -p /opt/agy \
-    && tar -xzf /tmp/agy.tar.gz -C /opt/agy antigravity \
-    && chmod 0755 /opt/agy/antigravity
+    && mkdir -p /usr/local/lib/agy \
+    && tar -xzf /tmp/agy.tar.gz -C /usr/local/lib/agy antigravity \
+    && chmod 0755 /usr/local/lib/agy/antigravity
 
 # --- Stage 2: RHOAI code-server workbench ------------------------------------
 # Public UBI-based upstream of the RHOAI 3.5 code-server image; RHOAI
@@ -24,10 +24,10 @@ LABEL name="agy-workbench" \
       agy.version="${AGY_VERSION}"
 
 USER 0
-COPY --from=fetch /opt/agy/antigravity /opt/agy/antigravity
+COPY --from=fetch /usr/local/lib/agy/antigravity /usr/local/lib/agy/antigravity
 COPY agy-wrapper.sh /opt/app-root/bin/agy
-RUN chgrp 0 /opt/agy/antigravity /opt/app-root/bin/agy \
-    && chmod 0755 /opt/agy/antigravity /opt/app-root/bin/agy
+RUN chgrp 0 /usr/local/lib/agy/antigravity /opt/app-root/bin/agy \
+    && chmod 0755 /usr/local/lib/agy/antigravity /opt/app-root/bin/agy
 
 ENV AGY_SETTINGS_SEED=/etc/agy/settings.json
 

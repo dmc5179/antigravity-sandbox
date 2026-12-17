@@ -13,4 +13,4 @@ if [ -f "${seed}" ] && [ ! -f "${cfg_dir}/settings.json" ]; then
     cp "${seed}" "${cfg_dir}/settings.json"
 fi
 
-exec /opt/agy/antigravity "$@"
+exec /usr/local/lib/agy/antigravity "$@"

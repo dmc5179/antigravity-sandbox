@@ -18,9 +18,9 @@ ARG AGY_SHA512=f6ad9a71eaedf44327e9923336b5997566d2c42a960871b7dc900b38fd6a8087b
 RUN microdnf install -y tar gzip && microdnf clean all
 RUN curl -fsSL -o /tmp/agy.tar.gz "${AGY_URL}" \
     && echo "${AGY_SHA512}  /tmp/agy.tar.gz" | sha512sum -c - \
-    && mkdir -p /opt/agy \
-    && tar -xzf /tmp/agy.tar.gz -C /opt/agy antigravity \
-    && chmod 0755 /opt/agy/antigravity
+    && mkdir -p /usr/local/lib/agy \
+    && tar -xzf /tmp/agy.tar.gz -C /usr/local/lib/agy antigravity \
+    && chmod 0755 /usr/local/lib/agy/antigravity
 
 # --- Stage 2: runtime ------------------------------------------------------------
 FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
@@ -44,7 +44,7 @@ RUN microdnf install -y \
         ca-certificates \
     && microdnf clean all
 
-COPY --from=fetch /opt/agy/antigravity /opt/agy/antigravity
+COPY --from=fetch /usr/local/lib/agy/antigravity /usr/local/lib/agy/antigravity
 COPY agy-wrapper.sh /usr/local/bin/agy
 
 # HOME and /workspace must be writable by any UID in group 0.

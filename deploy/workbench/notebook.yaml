@@ -5,7 +5,7 @@ metadata:
   name: agy
   annotations:
     notebooks.opendatahub.io/inject-auth: "true"
-    notebooks.opendatahub.io/last-image-selection: quay.io/danclark/agy-sandbox@sha256:d9546a6886aa99126bb2ed0170e268c5ff31b878965a3218c58f230ec300bd5e
+    notebooks.opendatahub.io/last-image-selection: quay.io/danclark/agy-sandbox@sha256:3c9f8a4c3804b8b68fd677a077facaa1bd889b0fa3721d884841b6303e59af45
     opendatahub.io/image-display-name: Antigravity Code Server
     openshift.io/description: Code-server workbench with the Google Antigravity CLI
     openshift.io/display-name: Antigravity Code Server
@@ -18,14 +18,14 @@ spec:
     spec:
       containers:
         - name: agy
-          image: quay.io/danclark/agy-sandbox@sha256:d9546a6886aa99126bb2ed0170e268c5ff31b878965a3218c58f230ec300bd5e
+          image: quay.io/danclark/agy-sandbox@sha256:3c9f8a4c3804b8b68fd677a077facaa1bd889b0fa3721d884841b6303e59af45
           imagePullPolicy: IfNotPresent
           workingDir: /opt/app-root/src
           env:
             - name: NB_PREFIX
               value: /notebook/agy-workbench/agy
             - name: JUPYTER_IMAGE
-              value: quay.io/danclark/agy-sandbox@sha256:d9546a6886aa99126bb2ed0170e268c5ff31b878965a3218c58f230ec300bd5e
+              value: quay.io/danclark/agy-sandbox@sha256:3c9f8a4c3804b8b68fd677a077facaa1bd889b0fa3721d884841b6303e59af45
             - name: GEMINI_API_KEY
               valueFrom:
                 secretKeyRef:

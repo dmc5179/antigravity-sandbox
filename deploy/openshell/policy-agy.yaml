@@ -10,10 +10,14 @@ filesystem_policy:
     - /var/log
     - /proc
     - /dev/urandom
-    - /opt
   read_write:
     - /tmp
     - /dev/null
+# hard_requirement makes sandbox creation fail if the node kernel cannot enforce
+# every rule. RHCOS on OCP 4.19+ has Landlock; under Kata the guest kernel must
+# too (to be verified on the cluster).
+landlock:
+  compatibility: hard_requirement
 network_policies:
   gemini_api:
     endpoints:
@@ -23,7 +27,7 @@ network_policies:
         enforcement: enforce
         access: read-write
     binaries:
-      - path: /opt/agy/antigravity
+      - path: /usr/local/lib/agy/antigravity
   # Uncomment to permit the agy executable to reach GitHub.
   # github:
   #   endpoints:
@@ -31,4 +35,4 @@ network_policies:
   #       port: 443
   #       protocol: tcp
   #   binaries:
-  #     - path: /opt/agy/antigravity
+  #     - path: /usr/local/lib/agy/antigravity

@@ -22,6 +22,11 @@ Sandbox names are limited to 19 characters; this repo uses `agy`.
 `policy-agy.yaml` is OpenShell's primary per-sandbox egress control. The
 optional EgressFirewall is a namespace-wide second layer.
 
+**Status: NOT YET TESTED ON A CLUSTER.** The image now installs the agent at
+`/usr/local/lib/agy/antigravity`, inside the policy's default read-only `/usr`
+tree, and the policy requires complete Landlock enforcement. Confirm sandbox
+creation on both RHCOS and Kata; the Kata guest kernel must support every rule.
+
 ## Gemini key as a provider
 
 **Status: implemented, NOT YET TESTED ON A CLUSTER.** In particular, it is not
@@ -43,7 +48,7 @@ unset GEMINI_API_KEY
 The default provider name is `gemini`. Set `OPENSHELL_PROVIDER` for both
 commands, or pass `--provider-name NAME` to each command, to use another name.
 The profile is imported or updated in place and pins the credential to
-`generativelanguage.googleapis.com:443` for `/opt/agy/antigravity`. Provider
+`generativelanguage.googleapis.com:443` for `/usr/local/lib/agy/antigravity`. Provider
 bindings are fixed when a sandbox is created; delete and recreate an existing
 `agy` sandbox after seeding or rotating the provider.
 
