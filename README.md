@@ -44,9 +44,11 @@ prerequisites that an admin installs once:
 ## Image
 
 The `Containerfile` builds on UBI 9 minimal. The `agy` release is pinned and
-checked against its SHA512, and the image runs under OpenShift's `restricted-v2`
-SCC with an arbitrary UID: `HOME=/home/agy` and `/workspace` are writable by
-group 0. On first run, `agy-wrapper.sh` copies `/etc/agy/settings.json`
+checked against its SHA512. The root-owned binary is installed at
+`/usr/local/lib/agy/antigravity`, where the runtime user and agy's self-update
+cannot replace it. The image runs under OpenShift's `restricted-v2` SCC with
+an arbitrary UID: `HOME=/home/agy` and `/workspace` are writable by group 0.
+On first run, `agy-wrapper.sh` copies `/etc/agy/settings.json`
 (a ConfigMap in the cluster) into `~/.gemini/antigravity-cli/`.
 See [Upgrading agy](docs/upgrading-agy.md) to update the pinned release.
 
@@ -81,7 +83,7 @@ separate path under `workbench/` and `deploy/workbench/`.
 | OpenShell + Kata | `./deploy.sh --openshell --kata apply` | **Recommended** when you also want a VM boundary |
 | Sandbox only | `./deploy.sh apply` | Development only: can reach any public host on 443 |
 | Sandbox + Kata | `./deploy.sh --kata apply` | Development only: VM boundary, same egress as above |
-| RHOAI workbench | `oc apply -k deploy/workbench/` | Development only: interactive use, no egress control |
+| RHOAI workbench | `oc apply -k deploy/workbench/` | Development only: interactive use, public HTTPS egress; policy not yet cluster-tested |
 
 In the direct Sandbox and workbench modes, the Gemini key is visible to the
 agent. The OpenShell modes now attach a provider so the sandbox should hold
@@ -134,6 +136,8 @@ an additional namespace-wide layer.
 - Kata peer pods (`kata-remote`) instead of nested virtualization.
 
 ## Test results
+
+Read-only automated checks are in `scripts/verify.sh`; they have been linted and dry-run offline but not yet run against a cluster.
 
 The plain Agent Sandbox deployment was tested on OpenShift 4.22 (FIPS,
 OVN-Kubernetes, AWS) with Agent Sandbox 0.9.0 and passed 34 of 34 checks.

@@ -1,5 +1,22 @@
 # Test plan: agy in a plain Agent Sandbox on OpenShift
 
+## Automated verification
+
+Run the read-only checks for an existing deployment with an explicit
+kubeconfig, for example:
+
+```bash
+scripts/verify.sh --mode sandbox --kubeconfig /path/to/kubeconfig
+scripts/verify.sh --mode openshell-kata --kubeconfig /path/to/kubeconfig
+```
+
+Supported modes are `sandbox`, `kata`, `openshell`, `openshell-kata`, and
+`workbench`. Add `--live-gemini` only when the deployment has a real key;
+otherwise the expected Gemini result is `API_KEY_INVALID`. Use `--dry-run` to
+list every check and expected result without contacting the cluster or an
+OpenShell gateway. The script has been linted and dry-run offline, but has not
+yet been run against a cluster.
+
 ## Reference cluster inventory (read-only check, 2026-12-16)
 
 | Item | State | Effect on the test |

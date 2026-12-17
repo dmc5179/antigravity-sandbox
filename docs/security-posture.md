@@ -27,9 +27,9 @@ Two things decide the answer:
 | 1. Agent Sandbox only (`./deploy.sh apply`) | Read the Gemini key from its environment. Send the key and the workspace to **any public host on port 443**. Write to `/home/agy` and `/workspace`. | Reach cluster services, node or cloud metadata, or private ranges. Get root or capabilities. Use the Kubernetes API. Accept inbound connections. | NetworkPolicy allows only DNS and 443 to public IPs; private, link-local and CGNAT ranges are excluded. The pod runs as non-root with all capabilities dropped, `RuntimeDefault` seccomp and `automountServiceAccountToken: false`. |
 | 1 + `--egress-firewall` | Same as mode 1, except egress is limited to the IPs that `generativelanguage.googleapis.com` resolves to, which can still leak the key (see residual risks). | Reach other internet hosts, unless they're served from the same Google front-end IPs. | An OVN EgressFirewall allows one `dnsName`, then denies `0.0.0.0/0`. |
 | 3. Agent Sandbox on Kata (`--kata`) | Same as mode 1 (or 1 + EgressFirewall). | Same as mode 1. In addition, a kernel or container-runtime exploit lands in a lightweight VM, not on the worker node. | The pod runs in its own VM with its own guest kernel (the `openshell-kata` RuntimeClass, on a dedicated tainted node). Kata changes the *isolation* boundary, not the network or credential posture. |
-| 2. OpenShell (`--openshell`) | Read an OpenShell placeholder from its environment. If provider substitution works as designed, call the Gemini API with the real key, including uploading data under your key. **Implemented, not yet tested on a cluster.** | Read the real key directly. Reach any host other than `generativelanguage.googleapis.com:443`. Let another binary (`curl`, `python`, a dropped script) reach even that host. Read or write outside the allowed paths. Change its own policy. | `deploy.sh` attaches the `gemini` provider. Its profile and the sandbox policy restrict the credential and traffic to the Gemini host and `/opt/agy/antigravity`; the supervisor inspects traffic at L7 (`protocol: rest`). Header substitution with `agy` is not yet verified. |
+| 2. OpenShell (`--openshell`) | Read an OpenShell placeholder from its environment. If provider substitution works as designed, call the Gemini API with the real key, including uploading data under your key. **Implemented, not yet tested on a cluster.** | Read the real key directly. Reach any host other than `generativelanguage.googleapis.com:443`. Let another binary (`curl`, `python`, a dropped script) reach even that host. Read or write outside the allowed paths. Change its own policy. | `deploy.sh` attaches the `gemini` provider. Its profile and the sandbox policy restrict the credential and traffic to the Gemini host and `/usr/local/lib/agy/antigravity`; the supervisor inspects traffic at L7 (`protocol: rest`). Header substitution with `agy` is not yet verified. |
 | 4. OpenShell on Kata (`--openshell --kata`) | Same as mode 2. | Same as mode 2, plus the VM boundary from mode 3 around the workload pod. | Kata is the OpenShell gateway's default RuntimeClass. The supervisor pod stays on a regular worker. |
-| RHOAI workbench (`deploy/workbench/`) | Read the Gemini key from its environment. Reach **any host** the cluster can reach; this repo adds no NetworkPolicy or EgressFirewall to `agy-workbench`. Use whatever the workbench's service account can do. | Accept unauthenticated inbound connections: the dashboard route is behind the injected `kube-rbac-proxy`. | The workbench is a development environment for a person, not a sandbox for an agent. |
+| RHOAI workbench (`deploy/workbench/`) | Read the Gemini key from its environment. Send it and workspace data to any public IPv4 host on TCP 443. Reach any IPv4 host on TCP 6443 for API reviews. Use whatever the workbench's service account can do. **Policy not yet tested on a cluster.** | Reach private, link-local, or CGNAT addresses on TCP 443. Accept connections except through the OpenShift router namespace. | A NetworkPolicy allows router ingress, cluster DNS, broad TCP 6443 for the injected `kube-rbac-proxy`, and public HTTPS. An optional namespace EgressFirewall narrows public egress to the Gemini API. The workbench remains a development environment, not an agent sandbox. |
 
 ### Implemented, not yet tested: the key out of the box
 
@@ -46,6 +46,11 @@ OpenShell to substitute the key in the `x-goog-api-key` header. It remains
 unverified that `agy` sends its placeholder in that header rather than as a
 `?key=` query parameter. The opt-in `--key-in-sandbox` flag retains the old
 behavior for compatibility and exposes the real key.
+
+The binary relocation into the read-only `/usr` policy tree and the policy's
+`landlock.compatibility: hard_requirement` setting are also **not yet tested on
+a cluster**. Sandbox creation must be verified on RHCOS and under Kata, where
+the guest kernel must provide the required Landlock enforcement.
 
 ## Credential posture
 
@@ -95,8 +100,14 @@ behavior for compatibility and exposes the real key.
   paths is possible, but it breaks when `agy` changes its default model
   (see "Protocol `rest`" in
   [deploy/openshell/README.md](../deploy/openshell/README.md)).
-- **The workbench has no egress control.** It's meant for a person working
-  with `agy` interactively, not for running it unattended.
+- **The workbench policy is not yet tested on a cluster.** It depends on the
+  controller adding `notebook-name: agy`, the router namespace carrying the
+  expected ingress-policy label, and API service traffic reaching endpoints on
+  TCP 6443. Its API exception allows TCP 6443 to any IPv4 address because the
+  endpoint CIDRs are cluster-specific. The default still allows any public
+  host on TCP 443, and the optional EgressFirewall's `dnsName` limitation and
+  shared-front-end risk apply. It's meant for a person working with `agy`
+  interactively, not for running it unattended.
 - **Persistent volumes outlive the agent.** `/home/agy` and `/workspace` keep
   sign-in state, conversations and anything the agent wrote. A compromised
   session can plant files that a later session, or a person, reads. Delete the
