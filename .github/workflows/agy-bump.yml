@@ -53,64 +53,34 @@ jobs:
           sha512=$(sed -n 's/^ARG AGY_SHA512=//p' Containerfile | head -n 1)
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "sha512=$sha512" >>"$GITHUB_OUTPUT"
-      - name: Check for an existing pull request
-        if: steps.check.outputs.update == 'true'
-        id: pull_request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: agy-bump/${{ steps.update.outputs.version }}
-        run: |
-          count=$(gh pr list --state open --head "$BRANCH" \
-            --json number --jq 'length')
-          if ((count > 0)); then
-            echo "Pull request for ${BRANCH} already exists; skipping."
-            echo 'exists=true' >>"$GITHUB_OUTPUT"
-          else
-            echo 'exists=false' >>"$GITHUB_OUTPUT"
-          fi
       - name: Build and smoke-test images
-        if: >-
-          steps.check.outputs.update == 'true' &&
-          steps.pull_request.outputs.exists == 'false'
+        if: steps.check.outputs.update == 'true'
         env:
           # Keep the arbitrary UID inside the runner's rootless subuid range.
           TEST_UID: '12345'
         run: ./build.sh all test
-      # PRs opened with GITHUB_TOKEN do not trigger ci.yml, so this workflow
-      # performs the image build and smoke test before creating the PR.
-      # The repository setting "Allow GitHub Actions to create and approve pull
-      # requests" must be enabled for gh pr create to succeed.
-      - name: Push branch and open pull request
-        if: >-
-          steps.check.outputs.update == 'true' &&
-          steps.pull_request.outputs.exists == 'false'
+      # Commits pushed with GITHUB_TOKEN do not trigger ci.yml, so this
+      # workflow runs the image build and smoke test itself before committing.
+      - name: Commit the bump to main
+        if: steps.check.outputs.update == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.update.outputs.version }}
           SHA512: ${{ steps.update.outputs.sha512 }}
         run: |
-          branch="agy-bump/${VERSION}"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch --create "$branch"
           git add --update
-          git commit -m "Bump agy to ${VERSION}"
+          git commit -m "Bump agy to ${VERSION}" -m "Manifest SHA512: ${SHA512}"
           gh auth setup-git
-          git push --force-with-lease --set-upstream origin "$branch"
+          git push origin HEAD:main
 
-          body=$(mktemp)
-          cat >"$body" <<EOF
-          Updates the pinned Antigravity CLI to **${VERSION}**.
+          cat >>"$GITHUB_STEP_SUMMARY" <<EOF
+          ### agy bumped to ${VERSION}
 
-          Manifest SHA512: \`${SHA512}\`
+          Smoke test passed for both images. Manual follow-up:
 
-          Smoke test: **passed** (\`./build.sh all test\`, both images).
-
-          Manual follow-up:
-
-          - [ ] \`./build.sh all push\` locally
-          - [ ] update the image digest in \`deploy/workbench/notebook.yaml\`
-          - [ ] re-run cluster tests (\`docs/test-plan.md\`)
+          - \`./build.sh all push\` locally
+          - update the image digest in \`deploy/workbench/notebook.yaml\`
+          - re-run cluster tests (\`docs/test-plan.md\`)
           EOF
-          gh pr create --base main --head "$branch" \
-            --title "Bump agy to ${VERSION}" --body-file "$body"
