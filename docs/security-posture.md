@@ -1,0 +1,123 @@
+# Security posture
+
+What a fully compromised `agy` can and can't do in each deployment mode, which
+components you're trusting, and the risks that remain. The structure follows
+Red Hat's
+[CAI Field Manual for Agent Security](https://github.com/rh-aiservices-bu/CAI-Field-Manual-Agent-Security)
+("Security posture" and "Credential posture" pages). This repo covers only that
+manual's first section, sandboxing the agent. Tool gating and agent identity
+aren't used here; see [What's out of scope](#whats-out-of-scope).
+
+## The threat
+
+`agy` is an agent: it decides which commands to run and which services to
+call, based on text it reads, such as prompts, files in the workspace and model
+output. Assume that at some point it will do exactly what an attacker's text
+tells it to. For each mode, the question is: what's the worst a fully
+compromised `agy` can do next?
+
+Two things decide the answer:
+- what the agent can **reach**: network egress, files, other pods
+- what it **holds**: the Gemini API key and any service account token
+
+## Mode by mode
+
+| Mode | A compromised `agy` can | It can't | Because |
+|---|---|---|---|
+| 1. Agent Sandbox only (`./deploy.sh apply`) | Read the Gemini key from its environment. Send the key and the workspace to **any public host on port 443**. Write to `/home/agy` and `/workspace`. | Reach cluster services, node or cloud metadata, or private ranges. Get root or capabilities. Use the Kubernetes API. Accept inbound connections. | NetworkPolicy allows only DNS and 443 to public IPs; private, link-local and CGNAT ranges are excluded. The pod runs as non-root with all capabilities dropped, `RuntimeDefault` seccomp and `automountServiceAccountToken: false`. |
+| 1 + `--egress-firewall` | Same as mode 1, except egress is limited to the IPs that `generativelanguage.googleapis.com` resolves to, which can still leak the key (see residual risks). | Reach other internet hosts, unless they're served from the same Google front-end IPs. | An OVN EgressFirewall allows one `dnsName`, then denies `0.0.0.0/0`. |
+| 3. Agent Sandbox on Kata (`--kata`) | Same as mode 1 (or 1 + EgressFirewall). | Same as mode 1. In addition, a kernel or container-runtime exploit lands in a lightweight VM, not on the worker node. | The pod runs in its own VM with its own guest kernel (the `openshell-kata` RuntimeClass, on a dedicated tainted node). Kata changes the *isolation* boundary, not the network or credential posture. |
+| 2. OpenShell (`--openshell`) | Read the Gemini key from its environment (**today**: `deploy.sh` passes it with `--env`). Call the Gemini API with it, including uploading data to Gemini under your key. | Reach any host other than `generativelanguage.googleapis.com:443`. Let another binary (`curl`, `python`, a dropped script) reach even that host. Read or write outside the allowed paths. Change its own policy. | The OpenShell supervisor enforces a default-deny network policy per host, port and **binary** (only `/opt/agy/antigravity`). Traffic is inspected at L7 (`protocol: rest`). The filesystem policy is set at creation. |
+| 4. OpenShell on Kata (`--openshell --kata`) | Same as mode 2. | Same as mode 2, plus the VM boundary from mode 3 around the workload pod. | Kata is the OpenShell gateway's default RuntimeClass. The supervisor pod stays on a regular worker. |
+| RHOAI workbench (`deploy/workbench/`) | Read the Gemini key from its environment. Reach **any host** the cluster can reach; this repo adds no NetworkPolicy or EgressFirewall to `agy-workbench`. Use whatever the workbench's service account can do. | Accept unauthenticated inbound connections: the dashboard route is behind the injected `kube-rbac-proxy`. | The workbench is a development environment for a person, not a sandbox for an agent. |
+
+### Planned: the key out of the box
+
+In modes 2 and 4, the Gemini key will move into the OpenShell gateway as a
+*provider*. The sandbox will see only a placeholder
+(`openshell:resolve:env:…`). The supervisor's proxy will swap in the real key
+on requests to `generativelanguage.googleapis.com`, and nowhere else. After
+that change, a compromised `agy` that prints its environment leaks a string
+that works only from inside that one sandbox, toward that one host. This is the
+manual's central credential pattern ("a credential the agent uses but never
+holds").
+
+Status: **not implemented and not tested.** It depends on OpenShell sending
+the key in the `x-goog-api-key` header and on `agy` sending it there, not as a
+`?key=` query parameter.
+
+## Credential posture
+
+| | Mode 1 / 3 | Mode 2 / 4 today | Mode 2 / 4 with a provider (planned) | Workbench |
+|---|---|---|---|---|
+| Inside the agent's environment | Real Gemini key, from Secret `gemini-api-key` | Real Gemini key, from `openshell sandbox create --env` | Placeholder only | Real Gemini key, from Secret `gemini-api-key` (optional) |
+| Where else the key lives | The Secret in `agy-sandbox` | The OpenShell gateway's sandbox spec; also briefly in `deploy.sh`'s process arguments on the workstation that runs it | The gateway's encrypted credential store | The Secret in `agy-workbench` |
+| Kubernetes API token in the pod | None (`automountServiceAccountToken: false`) | Not checked | Not checked | The workbench service account's token (not checked) |
+| Who else can read the key | Anyone who can read Secrets or `exec` into pods in the namespace | Anyone who can read the Sandbox or pods in the gateway namespace, or use the OpenShell CLI on that gateway | OpenShell gateway administrators | Anyone who can read Secrets or `exec` into pods in the namespace |
+
+## What you're trusting
+
+| Component | Trusted to | Notes |
+|---|---|---|
+| OVN-Kubernetes | Enforce NetworkPolicy and EgressFirewall | The default OpenShift CNI enforces both. |
+| Agent Sandbox controller (0.9.0, Tech Preview) | Create the pod as specified | A bare `Sandbox` is used because template-generated NetworkPolicies in 0.9.0 select a label that never reaches the pod. |
+| OpenShell gateway and supervisor (0.1.7) | Hold the policy (and, once providers land, the key); enforce egress per binary; terminate and inspect TLS for the Gemini host | On this install both the supervisor pod and the workload pod run under `restricted-v2`. The privileged SCC that the field manual's 0.0.116 install needs (its first named residual risk) wasn't needed here. |
+| OpenShift sandboxed containers (Kata, OSC 1.14.0) | Keep the workload inside its VM | The guest uses the same RHCOS kernel build as the node, but runs it as a separate kernel instance in the VM. |
+| The kubelet and the API server | Gate `oc exec` and Secret reads with RBAC | `oc exec` is the only way in for modes 1 and 3; there's no ingress. |
+| Google | Serve the Gemini API at `generativelanguage.googleapis.com` | The pinned `agy` release is checked against its SHA512 at build time. |
+
+## Residual risks
+
+- **The key is inside the box** in every mode today. Any prompt injection that
+  gets `agy` to print or send its environment exposes the key. Modes 1, 3 and
+  the workbench also give it somewhere to send it. Use a dedicated,
+  quota-limited Gemini key, and rotate it if you suspect a leak.
+- **Mode 1 and 3 egress is "any public host on 443".** A NetworkPolicy can't
+  allow by hostname. Without `--egress-firewall`, data exfiltration is one
+  HTTPS request away.
+- **EgressFirewall `dnsName` rules go stale.** OVN resolves the name on its own
+  schedule, and Google rotates IPs, so the allow rule can stop matching and
+  `agy` times out. This is the opposite failure from a leak, but it pushes
+  people toward wide CIDR allows. See the "Known limitation" section in
+  [deploy/openshell/README.md](../deploy/openshell/README.md).
+- **IP-based allows to Google are wider than one API.** Google's front-end IPs
+  serve many Google-hosted names. An EgressFirewall rule (`dnsName` or CIDR)
+  allows traffic by IP, so a client that sets a different TLS SNI and `Host`
+  header may reach other services on the same front ends, possibly including
+  ones an attacker hosts on Google Cloud. Not tested here. The OpenShell
+  supervisor checks the host at L7, so modes 2 and 4 don't have this gap.
+- **Allowed doesn't mean harmless.** In modes 2 and 4, `agy` can still make any
+  request to the Gemini API with your key, including the Files and cached
+  content endpoints. A tighter policy that allows only `POST` to specific model
+  paths is possible, but it breaks when `agy` changes its default model
+  (see "Protocol `rest`" in
+  [deploy/openshell/README.md](../deploy/openshell/README.md)).
+- **The workbench has no egress control.** It's meant for a person working
+  with `agy` interactively, not for running it unattended.
+- **Persistent volumes outlive the agent.** `/home/agy` and `/workspace` keep
+  sign-in state, conversations and anything the agent wrote. A compromised
+  session can plant files that a later session, or a person, reads. Delete the
+  PVCs to reset.
+- **Tech Preview components.** Agent Sandbox 0.9.0 is Tech Preview, and the
+  OpenShell build is a Red Hat preview (`0.1.7-rhaiv.0`).
+
+## What's out of scope
+
+These sections of the field manual don't apply yet, because `agy` here has no
+tools beyond its own built-in ones:
+- MCP servers behind the MCP Gateway, with per-user tool gating (Keycloak
+  roles, Authorino)
+- attested agent identity (SPIFFE/SPIRE, Keycloak token exchange)
+- verified provenance in MLflow traces
+
+Also out of scope: model-side defenses (guardrails, prompt filtering) and rate
+limiting.
+
+## Recommendation
+
+- For anything beyond a quick trial, use an **OpenShell mode**: 2, or 4 when
+  you want the VM boundary too. It's the only mode where egress is limited by
+  host *and* binary at L7.
+- Treat modes 1 and 3 and the workbench as **development only**. If you use
+  mode 1 or 3, add `--egress-firewall`, accepting its staleness limitation.
+- Use a dedicated Gemini key with a quota until the provider change lands.

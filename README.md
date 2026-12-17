@@ -19,6 +19,9 @@ API key in headless mode.
 oc apply -k deploy/workbench/                     # RHOAI workbench (separate path)
 ```
 
+Use an OpenShell mode for anything beyond a quick trial; see
+[Deploy](#deploy) and [docs/security-posture.md](docs/security-posture.md).
+
 `deploy.sh` deploys `agy` itself. Kata and OpenShell are cluster-wide
 prerequisites that an admin installs once:
 - Kata: [deploy/kata/README.md](deploy/kata/README.md)
@@ -62,12 +65,19 @@ in `deploy/workbench/notebook.yaml`, and rerun the cluster tests in
 Four deployment modes share the same agy image. The RHOAI workbench remains a
 separate path under `workbench/` and `deploy/workbench/`.
 
-| Mode | Command |
-|---|---|
-| Sandbox only | `./deploy.sh apply` |
-| Sandbox + OpenShell | `./deploy.sh --openshell apply` |
-| Sandbox + Kata | `./deploy.sh --kata apply` |
-| OpenShell + Kata | `./deploy.sh --openshell --kata apply` |
+| Mode | Command | Use for |
+|---|---|---|
+| Sandbox + OpenShell | `./deploy.sh --openshell apply` | **Recommended.** Egress limited by host and binary at L7 |
+| OpenShell + Kata | `./deploy.sh --openshell --kata apply` | **Recommended** when you also want a VM boundary |
+| Sandbox only | `./deploy.sh apply` | Development only: can reach any public host on 443 |
+| Sandbox + Kata | `./deploy.sh --kata apply` | Development only: VM boundary, same egress as above |
+| RHOAI workbench | `oc apply -k deploy/workbench/` | Development only: interactive use, no egress control |
+
+In every mode the Gemini key is currently visible to the agent. In the
+OpenShell modes it can only be sent to the Gemini API. Moving the key into the
+OpenShell gateway, so the sandbox holds only a placeholder, is planned. See
+[docs/security-posture.md](docs/security-posture.md) for what a compromised
+`agy` can and can't do in each mode.
 
 For the direct Sandbox modes, create the namespace and API-key Secret first:
 
@@ -101,12 +111,14 @@ an additional namespace-wide layer.
   The default template also rewrites pod DNS.
 - `agy` updates itself in the background. Here the binary is read-only, so the
   pinned version is what runs. To upgrade, change the `ARG`s in the Containerfile.
-- The Gemini key is visible inside the sandbox, so treat it as exposed to the agent.
+- The Gemini key is visible inside the sandbox, so treat it as exposed to the
+  agent. Use a dedicated key with a quota.
 
 ## Possible next steps
 
+- Store the Gemini key as an OpenShell provider, so the sandbox holds only a
+  placeholder.
 - Run a real Gemini call (every test used a placeholder key).
-- Try OpenShell policy protocol `rest` (L7) for `agy`; only `tcp` has been tested.
 - Kata peer pods (`kata-remote`) instead of nested virtualization.
 
 ## Test results
