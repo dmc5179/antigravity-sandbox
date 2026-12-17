@@ -40,3 +40,22 @@ builds reproducible and ensures that downloaded releases are checksum-verified.
 To roll back, revert the bump commit with `git revert`, rebuild and push both
 images, restore the resulting workbench digest, and redeploy or restart the
 affected workloads.
+
+## Automated checks
+
+The scheduled `agy-bump` GitHub Actions workflow checks the upstream manifest
+daily. When a newer version is available, it updates the pin, builds and
+smoke-tests both images, and opens an `agy-bump/<version>` pull request. The
+script's `--check` mode exits 0 when the pin is current and 10 when an update is
+available, so the workflow can distinguish an update from an error.
+
+The regular `CI` workflow lints scripts and manifests, renders every supported
+direct deployment combination, and builds and smoke-tests both container
+images. Pull requests created with `GITHUB_TOKEN` do not trigger that workflow,
+so `agy-bump` runs the same image build and smoke test before opening its PR.
+
+After merging a bump, the image push and cluster checks remain manual: run
+`./build.sh all push`, replace the workbench image digest in
+`deploy/workbench/notebook.yaml`, and rerun `docs/test-plan.md`. The repository
+setting **Allow GitHub Actions to create and approve pull requests** must be
+enabled for the automated PR step.

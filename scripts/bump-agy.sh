@@ -68,7 +68,10 @@ if [[ $current_version == "$latest_version" ]]; then
     exit 0
 fi
 
-$check_only && exit 0
+if $check_only; then
+    printf 'A newer agy version is available.\n'
+    exit 10
+fi
 
 mapfile -t version_files < <(
     rg -l -F --glob '!deploy/workbench/notebook.yaml' --glob '!docs/test-*.md' -- "$current_version" . \

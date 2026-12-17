@@ -1,0 +1,113 @@
+---
+name: CI
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUSTOMIZE_VERSION: v5.7.1
+  YQ_VERSION: v4.47.2
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install lint tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes jq shellcheck yamllint
+      - name: Lint shell scripts
+        run: |
+          # shellcheck disable=SC2046
+          shellcheck $(git ls-files '*.sh')
+      - name: Lint YAML
+        run: >-
+          yamllint -d
+          "{extends: default, rules: {line-length: disable}}"
+          deploy .github
+      - name: Validate JSON
+        run: |
+          while IFS= read -r file; do
+            jq --exit-status . "$file" >/dev/null
+          done < <(find deploy -type f -name '*.json' -print)
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install pinned manifest tools
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION#v}_linux_amd64.tar.gz" \
+            | sudo tar --extract --gzip --directory /usr/local/bin kustomize
+          sudo curl --fail --location --silent --show-error \
+            --output /usr/local/bin/yq \
+            "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+          sudo chmod 0755 /usr/local/bin/yq
+      - name: Render static Kustomize directories
+        run: |
+          for directory in deploy/base deploy/workbench; do
+            echo "=== ${directory}"
+            kustomize build "$directory" | yq eval-all '.' >/dev/null
+          done
+      - name: Render all direct deployment modes
+        run: |
+          check_render() {
+            local label=$1 kata=$2 egress=$3 avoid_gpu=$4
+            shift 4
+            local output
+            output=$(mktemp)
+            ./deploy.sh "$@" render >"$output"
+            yq eval-all '.' "$output" >/dev/null
+            yq eval-all --exit-status \
+              'select(.kind == "Sandbox") | .kind' "$output"
+            if [[ $kata == true ]]; then
+              yq eval-all --exit-status \
+                'select(.kind == "Sandbox") | .spec.podTemplate.spec.runtimeClassName == "openshell-kata"' \
+                "$output"
+            fi
+            if [[ $egress == true ]]; then
+              yq eval-all --exit-status \
+                'select(.kind == "EgressFirewall") | .kind' "$output"
+            fi
+            if [[ $avoid_gpu == true ]]; then
+              yq eval-all --exit-status \
+                'select(.kind == "Sandbox" and .spec.podTemplate.spec.affinity.nodeAffinity != null) | true' \
+                "$output"
+            fi
+            echo "PASS ${label}: Sandbox=${kata}/${egress}/${avoid_gpu}"
+            rm -f "$output"
+          }
+
+          export PATH="/usr/local/bin:$PATH"
+          check_render none false false false
+          check_render kata true false false --kata
+          check_render egress-firewall false true false --egress-firewall
+          check_render avoid-gpu false false true --avoid-gpu
+          check_render all true true true \
+            --kata --egress-firewall --avoid-gpu
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # actions/checkout v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build and smoke-test images
+        env:
+          # Keep the arbitrary UID inside the runner's rootless subuid range.
+          TEST_UID: '12345'
+        run: ./build.sh all test

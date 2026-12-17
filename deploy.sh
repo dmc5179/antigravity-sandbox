@@ -194,6 +194,19 @@ write_overlay() {
   } >"$overlay"
 }
 
+render_overlay() {
+  if command -v oc >/dev/null 2>&1; then
+    oc kustomize deploy/.overlay
+  elif command -v kustomize >/dev/null 2>&1; then
+    kustomize build deploy/.overlay
+  elif command -v kubectl >/dev/null 2>&1; then
+    kubectl kustomize deploy/.overlay
+  else
+    printf 'Rendering requires oc, kustomize, or kubectl.\n' >&2
+    exit 1
+  fi
+}
+
 run_direct() {
   write_overlay
   if $kata && [[ $action != render ]]; then
@@ -212,7 +225,7 @@ run_direct() {
     return
   fi
   case "$action" in
-    render) oc kustomize deploy/.overlay ;;
+    render) render_overlay ;;
     apply) oc apply -k deploy/.overlay ;;
     delete) oc delete -k deploy/.overlay --ignore-not-found ;;
   esac

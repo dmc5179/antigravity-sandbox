@@ -41,6 +41,23 @@ See [Upgrading agy](docs/upgrading-agy.md) to update the pinned release.
 ./build.sh [sandbox|workbench|all] [test|push|run]   # default: sandbox test
 ```
 
+## CI
+
+GitHub Actions runs shell, YAML, JSON, manifest-rendering, and container
+build/smoke-test checks for pushes and pull requests. A daily workflow checks
+for new `agy` releases and opens an `agy-bump/<version>` pull request after
+updating the pin and smoke-testing both images. Because pull requests created
+with `GITHUB_TOKEN` do not start the regular CI workflow, the bump workflow
+performs that image test itself. CI sets `TEST_UID=12345` so Podman's rootless
+user namespace can still exercise an arbitrary, non-root container UID within
+the runner's subordinate UID range; local tests retain the OpenShift-like
+default UID.
+
+Publishing remains manual: run `./build.sh all push`, update the image digest
+in `deploy/workbench/notebook.yaml`, and rerun the cluster tests in
+`docs/test-plan.md`. Automated bump PRs also require the repository setting
+**Allow GitHub Actions to create and approve pull requests**.
+
 ## Deploy
 
 Four deployment modes share the same agy image. The RHOAI workbench remains a
