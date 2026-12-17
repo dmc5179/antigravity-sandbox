@@ -91,9 +91,21 @@ but no run tested a real model answer. Mode 1 (plain sandbox on runc) is in
   default 256Mi limit right after leader election. As a result, the KataConfig
   never reconciled and its status stayed empty. Raising the limit to 1Gi with
   `spec.config.resources` on the Subscription fixed it
-  (`deploy/kata/osc-namespace-operatorgroup-subscription.yaml`).
+  (`deploy/kata/osc-namespace-operatorgroup-subscription.yaml`). Memory use grows
+  with the number of ClusterServiceVersions in the cluster: ~465Mi steady state
+  with ~1,200 CSVs here, and clusters with ~6,000 CSVs have needed 4Gi. This is a
+  known OSC 1.14.0 issue.
 - The dedicated MachineSet, its taint and the `kataConfigPoolSelector`
   (`agy.kata/pool=true`) kept the rollout to one node. Only that node rebooted,
   and the existing workers, masters and GPU node never cordoned or rebooted.
 - Use Manual InstallPlan approval, and approve only the sandboxed containers
   InstallPlan, by name.
+
+## Known limitation: EgressFirewall `dnsName` for Google APIs
+
+A later re-test showed the `generativelanguage.googleapis.com` dnsName rule
+failing with no other change: connections to the IPs pods resolved
+(`172.217.115-119.4`) timed out. A temporary `172.217.0.0/16` allow made them
+connect right away. This cluster doesn't use DNSNameResolver, and OVN's
+resolved set lags behind Google's rotating IPs. The rule is kept as it is and
+documented. See the workarounds in `deploy/openshell/README.md`.

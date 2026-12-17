@@ -28,7 +28,10 @@ spec:
   # The default controller-manager limit (256Mi) was OOMKilled right after
   # leader election on a 9-node cluster with RHOAI, Dev Spaces and GPU operators
   # installed (OSC 1.14.0, 2026-12-16): the KataConfig never reconciled and
-  # its status stayed empty. 1Gi fixed it. OLM applies this to the deployment.
+  # its status stayed empty. 1Gi fixed it there (steady state ~465Mi with
+  # ~1,200 CSVs). Memory grows with the cluster-wide ClusterServiceVersion
+  # count; clusters with ~6,000 CSVs have needed 4Gi. Size this to your cluster.
+  # OLM applies this to the deployment.
   config:
     resources:
       requests:

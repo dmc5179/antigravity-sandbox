@@ -35,6 +35,7 @@ checked against its SHA512, and the image runs under OpenShift's `restricted-v2`
 SCC with an arbitrary UID: `HOME=/home/agy` and `/workspace` are writable by
 group 0. On first run, `agy-wrapper.sh` copies `/etc/agy/settings.json`
 (a ConfigMap in the cluster) into `~/.gemini/antigravity-cli/`.
+See [Upgrading agy](docs/upgrading-agy.md) to update the pinned release.
 
 ```bash
 ./build.sh [sandbox|workbench|all] [test|push|run]   # default: sandbox test

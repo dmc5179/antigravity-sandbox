@@ -1,4 +1,6 @@
 ---
+# Note: dnsName rules can go stale for hosts with rotating IPs (OVN resolves
+# them on its own schedule); see deploy/openshell/README.md "Known limitation".
 # OVN-Kubernetes EgressFirewall: allow only Google API hosts out of the
 # cluster. It applies to EVERY pod in the namespace (one per namespace, and
 # it must be named "default"), so keep agy in its own namespace.

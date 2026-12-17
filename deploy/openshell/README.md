@@ -47,3 +47,20 @@ oc -n openshell-agy patch egressfirewall default --type json \
 Tested 2026-12-16 with chart 0.1.7: once the rules were in place, `agy` got
 `API_KEY_INVALID` back from Gemini in under a second, and the supervisor still
 denied `curl` to the same host.
+
+### Known limitation: `dnsName` rules can go stale
+
+Google serves `generativelanguage.googleapis.com` from many rotating IPs with
+short DNS TTLs. Without the DNSNameResolver feature, OVN-Kubernetes resolves
+`dnsName` rules on its own schedule, so the IP a pod resolves can be missing
+from the firewall's allowed set. When that happens, `agy` (and `curl`, even from
+the gateway pod) times out on connect, and the supervisor logs no denial. In
+testing it worked once, then failed later with the same rule. Allowing
+`172.217.0.0/16:443` made the connection succeed right away, which confirmed
+the cause.
+
+To check: `oc -n openshell-agy exec openshell-0 -- curl -sS -m 10 -o /dev/null https://generativelanguage.googleapis.com/`.
+Exit code 28 (timeout) means the rule is stale. Exit code 60 (CA error) means
+the connection got through. Workarounds, if it keeps failing: add Google's
+published API ranges as `cidrSelector` rules, or remove the namespace
+EgressFirewall and rely on the OpenShell per-binary policy alone.
