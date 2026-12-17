@@ -11,8 +11,7 @@ repo is public: github.com/dmc5179/antigravity-sandbox.
 - No cluster identifiers in committed files: cluster names and IDs, base
   domains, node and instance names, subnet and AMI IDs. Before each commit,
   run `rg` for the current test cluster's name and domain, and for `ip-10-`,
-  `subnet-` and `ami-`. Generated files that carry them (for example
-  `deploy/kata/machineset-kata.yaml`) are gitignored. Raw test logs live in
+  `subnet-` and `ami-`. Keep generated files that carry them out of git. Raw test logs live in
   `test-results/`, which is gitignored; commit only sanitized summaries under
   `docs/`.
 - Don't put restricted (Red Hat internal) Jira keys or their content in the
@@ -29,8 +28,8 @@ repo is public: github.com/dmc5179/antigravity-sandbox.
 - Don't build images in the cluster (no BuildConfig). Images are built locally
   with `./build.sh` and pushed to quay.io.
 - Don't use `oc new-project` or `oc project`; pass `-n` explicitly.
-- Kata teardown has a required order; follow
-  [deploy/kata/README.md](deploy/kata/README.md).
+- Kata teardown has a required order; follow the platform repo's
+  `kata/aws-nested/README.md` (see [deploy/kata/README.md](deploy/kata/README.md)).
 
 ## Honesty markers
 
