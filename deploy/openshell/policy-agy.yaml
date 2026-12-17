@@ -19,7 +19,9 @@ network_policies:
     endpoints:
       - host: generativelanguage.googleapis.com
         port: 443
-        protocol: tcp
+        protocol: rest
+        enforcement: enforce
+        access: read-write
     binaries:
       - path: /opt/agy/antigravity
   # Uncomment to permit the agy executable to reach GitHub.

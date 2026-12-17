@@ -64,3 +64,19 @@ Exit code 28 (timeout) means the rule is stale. Exit code 60 (CA error) means
 the connection got through. Workarounds, if it keeps failing: add Google's
 published API ranges as `cidrSelector` rules, or remove the namespace
 EgressFirewall and rely on the OpenShell per-binary policy alone.
+
+## Protocol `rest`
+
+Measured 2026-12-16 with OpenShell 0.1.7: `agy` reached Gemini through the
+TLS-terminating `rest` protocol twice in a row and received the expected
+`API_KEY_INVALID` response for the placeholder key. The sandbox had the
+OpenShell supervisor CA in `SSL_CERT_FILE` and the other common CA variables.
+The supervisor logged the request as an L7-allowed `POST` to
+`/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent`; no HTTP/2 or
+certificate workaround was needed.
+
+A recreated sandbox also worked with a rule allowing only `POST` on that exact
+path. That rule is model-version-specific, so the checked-in policy uses
+`access: read-write` to avoid breaking when `agy` changes its default Gemini
+model. See `test-results/REST-SUMMARY.md` and the `rest-*.txt` artifacts for the
+measured results.
