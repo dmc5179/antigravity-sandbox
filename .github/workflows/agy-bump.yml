@@ -27,6 +27,11 @@ jobs:
           # test (which run the newly downloaded binary) never see it; only the
           # final step gets GH_TOKEN.
           persist-credentials: false
+      - name: Install tools
+        # bump-agy.sh needs rg, which ubuntu-latest does not ship.
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ripgrep
       - name: Check for a newer agy release
         id: check
         run: |
