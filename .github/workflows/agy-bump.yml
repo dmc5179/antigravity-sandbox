@@ -8,7 +8,6 @@ name: agy bump
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: agy-bump
