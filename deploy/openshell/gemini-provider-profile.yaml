@@ -1,0 +1,29 @@
+---
+# The provider stores the real key in the OpenShell gateway. A sandbox attached
+# to it receives only an openshell:resolve:env:... placeholder in
+# GEMINI_API_KEY; the supervisor substitutes the credential only for requests
+# allowed by this profile.
+#
+# UNVERIFIED: agy must send GEMINI_API_KEY in the x-goog-api-key header. If agy
+# sends it as a ?key= query parameter, OpenShell will not substitute the key.
+id: gemini
+display_name: Google Gemini
+description: Google Gemini Generative Language API for Antigravity CLI
+category: inference
+inference_capable: true
+credentials:
+  - name: api_key
+    description: Gemini API key
+    required: true
+    auth_style: header
+    header_name: x-goog-api-key
+    env_vars: [GEMINI_API_KEY]
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: generativelanguage.googleapis.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/opt/agy/antigravity]

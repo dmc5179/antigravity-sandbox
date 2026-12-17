@@ -8,6 +8,7 @@ readonly OPEN_SHELL_RELEASE="openshell"
 usage() {
   cat <<'EOF'
 Usage: ./deploy.sh [--kata] [--openshell] [--egress-firewall] [--avoid-gpu]
+                   [--provider-name NAME] [--key-in-sandbox]
                    [--namespace NS] [--image IMG] [--dry-run]
                    {apply|delete|render}
 EOF
@@ -18,8 +19,10 @@ open_shell=false
 egress_firewall=false
 avoid_gpu=false
 dry_run=false
+key_in_sandbox=false
 namespace=""
 image="$DEFAULT_IMAGE"
+provider_name="${OPENSHELL_PROVIDER:-gemini}"
 
 while (($# > 0)); do
   case "$1" in
@@ -28,6 +31,12 @@ while (($# > 0)); do
     --egress-firewall) egress_firewall=true ;;
     --avoid-gpu) avoid_gpu=true ;;
     --dry-run) dry_run=true ;;
+    --key-in-sandbox) key_in_sandbox=true ;;
+    --provider-name)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      provider_name=$2
+      shift
+      ;;
     --namespace)
       (($# >= 2)) || { usage >&2; exit 2; }
       namespace=$2
@@ -67,6 +76,10 @@ fi
   printf 'Invalid namespace: %s\n' "$namespace" >&2
   exit 2
 }
+[[ $provider_name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || {
+  printf 'Invalid OpenShell provider name: %s\n' "$provider_name" >&2
+  exit 2
+}
 [[ $image =~ ^[A-Za-z0-9._/@:+-]+$ ]] || {
   printf 'Image contains unsupported characters: %s\n' "$image" >&2
   exit 2
@@ -83,7 +96,7 @@ print_command() {
 
 check_runtime_class() {
   if ! oc get runtimeclass openshell-kata >/dev/null 2>&1; then
-    printf 'RuntimeClass openshell-kata is missing; follow deploy/kata/README.md.\n' >&2
+    printf 'RuntimeClass openshell-kata is missing; see deploy/kata/README.md.\n' >&2
     exit 1
   fi
 }
@@ -92,7 +105,7 @@ check_gateway_kata() {
   local values
   if ! values=$(helm get values -n "$namespace" "$OPEN_SHELL_RELEASE" -o json 2>/dev/null) ||
     ! jq -e '.server.defaultRuntimeClassName == "openshell-kata"' <<<"$values" >/dev/null; then
-    printf 'OpenShell must be installed with deploy/openshell/values-kata.yaml; see deploy/openshell/README.md.\n' >&2
+    printf 'OpenShell must be installed with the Kata gateway overlay (config/values/kata.yaml in openshell-openshift); see deploy/openshell/README.md.\n' >&2
     exit 1
   fi
 }
@@ -120,6 +133,10 @@ run_openshell() {
   # shellcheck disable=SC2016
   local sandbox_command='mkdir -p "$HOME/.gemini/antigravity-cli" && printf '\''%s\n'\'' '\''{"modelProvider":"gemini"}'\'' > "$HOME/.gemini/antigravity-cli/settings.json" && exec sleep infinity'
 
+  if $key_in_sandbox; then
+    printf 'WARNING: --key-in-sandbox exposes the real Gemini API key inside the sandbox; use only for legacy compatibility.\n' >&2
+  fi
+
   if $dry_run || [[ $action == render ]]; then
     if $kata; then
       print_command oc get runtimeclass openshell-kata
@@ -127,9 +144,15 @@ run_openshell() {
     fi
     case "$action" in
       apply|render)
-        print_command openshell sandbox create --name agy --from "$image" \
-          --policy "$policy" --env 'GEMINI_API_KEY=<from-environment>' \
-          --detach -- bash -c "$sandbox_command"
+        if $key_in_sandbox; then
+          print_command openshell sandbox create --name agy --from "$image" \
+            --policy "$policy" --env 'GEMINI_API_KEY=<redacted>' \
+            --detach -- bash -c "$sandbox_command"
+        else
+          print_command openshell sandbox create --name agy --from "$image" \
+            --policy "$policy" --provider "$provider_name" \
+            --detach -- bash -c "$sandbox_command"
+        fi
         if $egress_firewall; then
           print_command oc -n "$namespace" patch egressfirewall default --type json \
             --patch-file deploy/openshell/egressfirewall-allow-gemini.json
@@ -152,13 +175,25 @@ run_openshell() {
   fi
   case "$action" in
     apply)
-      [[ -n ${GEMINI_API_KEY:-} ]] || {
-        printf 'GEMINI_API_KEY must be set for OpenShell apply.\n' >&2
+      if $key_in_sandbox; then
+        [[ -n ${GEMINI_API_KEY:-} ]] || {
+          printf 'GEMINI_API_KEY must be set with --key-in-sandbox.\n' >&2
+          exit 1
+        }
+      elif ! openshell provider get "$provider_name" >/dev/null 2>&1; then
+        printf 'OpenShell provider %s was not found.\n' "$provider_name" >&2
+        printf 'Run GEMINI_API_KEY=<key> scripts/seed-gemini-provider.sh --provider-name %q first.\n' \
+          "$provider_name" >&2
         exit 1
-      }
+      fi
       ensure_gateway_egress
-      openshell sandbox create --name agy --from "$image" --policy "$policy" \
-        --env "GEMINI_API_KEY=$GEMINI_API_KEY" --detach -- bash -c "$sandbox_command"
+      if $key_in_sandbox; then
+        openshell sandbox create --name agy --from "$image" --policy "$policy" \
+          --env "GEMINI_API_KEY=$GEMINI_API_KEY" --detach -- bash -c "$sandbox_command"
+      else
+        openshell sandbox create --name agy --from "$image" --policy "$policy" \
+          --provider "$provider_name" --detach -- bash -c "$sandbox_command"
+      fi
       ;;
     delete)
       # Leave the gateway's EgressFirewall alone; other sandboxes share it.

@@ -100,6 +100,17 @@ jobs:
           check_render all true true true \
             --kata --egress-firewall --avoid-gpu
 
+      - name: Render OpenShell provider attachment offline
+        run: |
+          output=$(mktemp)
+          PATH=/usr/bin:/bin ./deploy.sh --openshell --dry-run apply >"$output"
+          grep -F -- '--provider gemini' "$output"
+          if grep -Fq -- 'GEMINI_API_KEY=' "$output"; then
+            echo 'OpenShell provider render exposed a GEMINI_API_KEY assignment' >&2
+            exit 1
+          fi
+          rm -f "$output"
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 60

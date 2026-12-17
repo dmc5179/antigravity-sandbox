@@ -5,6 +5,16 @@ Run Google's Antigravity CLI (`agy`) in an
 (Red Hat build of Agent Sandbox 0.9.0, Technology Preview), using the Gemini
 API key in headless mode.
 
+This repo is the **workload layer**: the `agy` image, its sandbox policy, its
+Gemini provider profile and the deploy script. It builds on two other repos
+instead of duplicating them:
+
+| Layer | Repo | Provides |
+|---|---|---|
+| Platform | [dmc5179/openshell-openshift](https://github.com/dmc5179/openshell-openshift) | OpenShell gateway install, Keycloak clients, provider pattern, egress policy, Kata |
+| Identity | [dmc5179/agent-identity-manual](https://github.com/dmc5179/agent-identity-manual) | ZTWIM/SPIRE workload identity, Keycloak, MCP Gateway and Authorino, tracing (not used here yet) |
+| Workload | this repo | `agy` on Agent Sandbox, OpenShell or Kata, plus an RHOAI workbench |
+
 ## Quick start
 
 ```bash
@@ -24,8 +34,8 @@ Use an OpenShell mode for anything beyond a quick trial; see
 
 `deploy.sh` deploys `agy` itself. Kata and OpenShell are cluster-wide
 prerequisites that an admin installs once:
-- Kata: [deploy/kata/README.md](deploy/kata/README.md)
-- OpenShell: [deploy/openshell/README.md](deploy/openshell/README.md)
+- Kata: openshell-openshift `kata/aws-nested/` (see [deploy/kata/README.md](deploy/kata/README.md))
+- OpenShell: openshell-openshift's installer scripts (see [deploy/openshell/README.md](deploy/openshell/README.md))
 
 `--kata` checks that the `openshell-kata` RuntimeClass exists, and
 `--openshell --kata` checks that the gateway's default RuntimeClass is
@@ -73,10 +83,12 @@ separate path under `workbench/` and `deploy/workbench/`.
 | Sandbox + Kata | `./deploy.sh --kata apply` | Development only: VM boundary, same egress as above |
 | RHOAI workbench | `oc apply -k deploy/workbench/` | Development only: interactive use, no egress control |
 
-In every mode the Gemini key is currently visible to the agent. In the
-OpenShell modes it can only be sent to the Gemini API. Moving the key into the
-OpenShell gateway, so the sandbox holds only a placeholder, is planned. See
-[docs/security-posture.md](docs/security-posture.md) for what a compromised
+In the direct Sandbox and workbench modes, the Gemini key is visible to the
+agent. The OpenShell modes now attach a provider so the sandbox should hold
+only a placeholder while the supervisor supplies the real key to the Gemini
+API; this is implemented but not yet tested on a cluster. The explicit
+`--key-in-sandbox` compatibility flag restores the old, exposed-key behavior.
+See [docs/security-posture.md](docs/security-posture.md) for what a compromised
 `agy` can and can't do in each mode.
 
 For the direct Sandbox modes, create the namespace and API-key Secret first:
@@ -100,7 +112,7 @@ an additional namespace-wide layer.
 |---|---|
 | `deploy/base/` | Mode 1 manifests: bare `Sandbox`, NetworkPolicy, and agy settings in namespace `agy-sandbox` |
 | `deploy/components/` | Optional Kustomize Components for Kata, strict egress, and GPU-node avoidance |
-| `deploy/kata/` | Admin-installed, cluster-scoped Kata infrastructure and ordered install/teardown guide |
+| `deploy/kata/` | Pointer to the Kata install in openshell-openshift (`kata/aws-nested/`) |
 | `deploy/openshell/` | OpenShell policy, gateway Kata values, environment template, and install guide |
 | `deploy/workbench/` | Separate RHOAI workbench deployment; not used by `deploy.sh` |
 
@@ -111,13 +123,13 @@ an additional namespace-wide layer.
   The default template also rewrites pod DNS.
 - `agy` updates itself in the background. Here the binary is read-only, so the
   pinned version is what runs. To upgrade, change the `ARG`s in the Containerfile.
-- The Gemini key is visible inside the sandbox, so treat it as exposed to the
-  agent. Use a dedicated key with a quota.
+- In direct Sandbox modes the Gemini key is visible inside the sandbox, so
+  treat it as exposed to the agent. Use a dedicated key with a quota.
 
 ## Possible next steps
 
-- Store the Gemini key as an OpenShell provider, so the sandbox holds only a
-  placeholder.
+- Test the implemented OpenShell Gemini provider isolation on a cluster,
+  including whether `agy` sends the key in the `x-goog-api-key` header.
 - Run a real Gemini call (every test used a placeholder key).
 - Kata peer pods (`kata-remote`) instead of nested virtualization.
 

@@ -13,15 +13,60 @@ scripts/35-cli-login.sh
 scripts/50-validate.sh
 ```
 
-Mode 2 uses the gateway's normal runtime. Mode 4 uses the same gateway but adds
-this directory's `values-kata.yaml` to the installer's gateway values files;
-install `../kata/` first and confirm the `openshell-kata` RuntimeClass exists.
+Mode 2 uses the gateway's normal runtime. Mode 4 uses the same gateway but adds the Kata overlay from openshell-openshift
+(`config/values/kata.yaml`) to the installer's gateway values files; install
+Kata first (see `../kata/README.md`) and confirm the `openshell-kata` RuntimeClass exists.
 The gateway Helm release is `openshell` in namespace `openshell-agy`.
 
-Then export `GEMINI_API_KEY` and use `../../deploy.sh --openshell apply` (or add
-`--kata` for mode 4). Sandbox names are limited to 19 characters; this repo uses
-`agy`. `policy-agy.yaml` is OpenShell's primary per-sandbox egress control. The
+Sandbox names are limited to 19 characters; this repo uses `agy`.
+`policy-agy.yaml` is OpenShell's primary per-sandbox egress control. The
 optional EgressFirewall is a namespace-wide second layer.
+
+## Gemini key as a provider
+
+**Status: implemented, NOT YET TESTED ON A CLUSTER.** In particular, it is not
+yet verified that `agy` sends the key in the `x-goog-api-key` header. If it
+sends `?key=` in the URL instead, OpenShell will not substitute the provider
+credential.
+
+Seed the gateway once, or rerun the script to rotate the key. The script reads
+the key from its environment, passes only the environment-variable name to the
+OpenShell CLI, and never writes or prints the value:
+
+```bash
+export GEMINI_API_KEY='<gemini-api-key>'
+scripts/seed-gemini-provider.sh
+unset GEMINI_API_KEY
+./deploy.sh --openshell apply
+```
+
+The default provider name is `gemini`. Set `OPENSHELL_PROVIDER` for both
+commands, or pass `--provider-name NAME` to each command, to use another name.
+The profile is imported or updated in place and pins the credential to
+`generativelanguage.googleapis.com:443` for `/opt/agy/antigravity`. Provider
+bindings are fixed when a sandbox is created; delete and recreate an existing
+`agy` sandbox after seeding or rotating the provider.
+
+Once a cluster is available, verify all three behaviors:
+
+```bash
+# The sandbox must contain a revisioned placeholder, not the real key.
+openshell sandbox exec agy -- sh -c 'echo "$GEMINI_API_KEY"'
+# Expected prefix: openshell:resolve:env:
+
+# Run a normal agy prompt and confirm that it still reaches Gemini.
+openshell sandbox exec agy -- agy
+
+# A different binary must not be able to use the placeholder.
+openshell sandbox exec agy -- sh -c \
+  'curl -sS https://generativelanguage.googleapis.com/v1beta/models \
+  -H "x-goog-api-key: $GEMINI_API_KEY"'
+# Expected: OpenShell denies curl (or Gemini rejects the unresolved placeholder).
+```
+
+For temporary compatibility, `--key-in-sandbox` restores the previous
+`--env GEMINI_API_KEY=...` behavior and prints a warning. That mode requires
+`GEMINI_API_KEY` in the deployment shell and exposes the real key to the agent.
 
 For teardown, delete the `agy` sandbox first, then run
 `scripts/90-teardown.sh` in the OpenShell repository. Remove the Keycloak realm
