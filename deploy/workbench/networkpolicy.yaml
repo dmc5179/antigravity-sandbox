@@ -1,0 +1,55 @@
+---
+# The Kubeflow notebook controller conventionally adds notebook-name=<name>
+# to the generated pod. Verify that label on the RHOAI version in use before
+# relying on this policy; this manifest has not yet been tested on a cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agy-workbench-network
+spec:
+  podSelector:
+    matchLabels:
+      notebook-name: agy
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # The OpenShift router is the only intended network path to the injected
+    # kube-rbac-proxy. No same-namespace ingress is needed by this deployment.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-ingress
+              policy-group.network.openshift.io/ingress: ""
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: openshift-dns
+          podSelector:
+            matchLabels:
+              dns.operator.openshift.io/daemonset-dns: default
+      ports:
+        - {port: 5353, protocol: UDP}
+        - {port: 5353, protocol: TCP}
+    # kube-rbac-proxy performs SubjectAccessReview and TokenReview calls. The
+    # kubernetes.default service normally DNATs :443 to API endpoints on
+    # :6443. Their node/master IPs are cluster-specific, so this permits
+    # TCP/6443 to any IPv4 address. Replace 0.0.0.0/0 with the cluster's exact
+    # API endpoint CIDRs when those addresses are stable and known.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - {port: 6443, protocol: TCP}
+    # Public HTTPS only. Exclude private, link-local/cloud metadata, and CGNAT
+    # ranges; API access through a public :443 endpoint remains possible.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+      ports:
+        - {port: 443, protocol: TCP}

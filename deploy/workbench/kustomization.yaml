@@ -4,6 +4,7 @@ kind: Kustomization
 namespace: agy-workbench
 resources:
   - notebook.yaml
+  - networkpolicy.yaml
   - pvc.yaml
 configMapGenerator:
   - name: agy-settings

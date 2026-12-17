@@ -1,0 +1,29 @@
+---
+# Optional namespace-wide strict layer. NetworkPolicy still limits these broad
+# private CIDRs to DNS and TCP/6443; they are present so kube-rbac-proxy can
+# reach typical private API endpoint addresses. Add any non-RFC1918 API CIDR
+# before the final Deny rule before enabling this component.
+#
+# dnsName rules can go stale for hosts with rotating IPs; see
+# deploy/openshell/README.md "Known limitation".
+apiVersion: k8s.ovn.org/v1
+kind: EgressFirewall
+metadata:
+  name: default
+spec:
+  egress:
+    - type: Allow
+      to:
+        cidrSelector: 10.0.0.0/8
+    - type: Allow
+      to:
+        cidrSelector: 172.16.0.0/12
+    - type: Allow
+      to:
+        cidrSelector: 192.168.0.0/16
+    - type: Allow
+      to:
+        dnsName: generativelanguage.googleapis.com
+    - type: Deny
+      to:
+        cidrSelector: 0.0.0.0/0
