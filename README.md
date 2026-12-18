@@ -83,12 +83,13 @@ separate path under `workbench/` and `deploy/workbench/`.
 | OpenShell + Kata | `./deploy.sh --openshell --kata apply` | **Recommended** when you also want a VM boundary |
 | Sandbox only | `./deploy.sh apply` | Development only: can reach any public host on 443 |
 | Sandbox + Kata | `./deploy.sh --kata apply` | Development only: VM boundary, same egress as above |
-| RHOAI workbench | `oc apply -k deploy/workbench/` | Development only: interactive use, public HTTPS egress; policy not yet cluster-tested |
+| RHOAI workbench | `oc apply -k deploy/workbench/` | Development only: interactive use, public HTTPS egress (NetworkPolicy tested on RHOAI 3.5) |
 
 In the direct Sandbox and workbench modes, the Gemini key is visible to the
 agent. The OpenShell modes now attach a provider so the sandbox should hold
 only a placeholder while the supervisor supplies the real key to the Gemini
-API; this is implemented but not yet tested on a cluster. The explicit
+API. The placeholder was tested on the cluster; the key swap itself is not yet
+proven, because that needs a real key. The explicit
 `--key-in-sandbox` compatibility flag restores the old, exposed-key behavior.
 See [docs/security-posture.md](docs/security-posture.md) for what a compromised
 `agy` can and can't do in each mode.

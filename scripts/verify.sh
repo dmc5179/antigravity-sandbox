@@ -96,8 +96,9 @@ check_case() {
 }
 
 oc_k() { oc --kubeconfig "$KUBECONFIG_PATH" "$@"; }
+openshell_g() { openshell -g "${OPENSHELL_GATEWAY:-openshell-agy}" "$@"; }
 in_direct() { oc_k -n "$NAMESPACE" exec agy -c agy -- "$@"; }
-in_openshell() { openshell --color never sandbox exec agy --no-tty --no-login-shell -- "$@"; }
+in_openshell() { openshell_g --color never sandbox exec agy --no-tty --no-login-shell -- "$@"; }
 
 check_server() {
   local output
@@ -264,7 +265,7 @@ check_kata_dmesg() {
 
 check_gateway_status() {
   local output rc
-  output=$(openshell --color never status 2>/dev/null)
+  output=$(openshell_g --color never status 2>/dev/null)
   rc=$?
   ACTUAL="status rc=$rc, connected marker $([[ $output =~ [Cc]onnected ]] && printf present || printf missing)"
   [[ $rc -eq 0 && $output =~ [Cc]onnected ]]
@@ -272,8 +273,8 @@ check_gateway_status() {
 
 check_openshell_ready() {
   local listed details rc
-  listed=$(openshell --color never sandbox list --names 2>/dev/null) || listed=""
-  details=$(openshell --color never sandbox get agy -o json 2>/dev/null)
+  listed=$(openshell_g --color never sandbox list --names 2>/dev/null) || listed=""
+  details=$(openshell_g --color never sandbox get agy -o json 2>/dev/null)
   rc=$?
   ACTUAL="agy listed=$([[ $listed =~ (^|[[:space:]])agy($|[[:space:]]) ]] && printf yes || printf no), Ready marker=$([[ $details =~ Ready ]] && printf yes || printf no), rc=$rc"
   [[ $rc -eq 0 && $listed =~ (^|[[:space:]])agy($|[[:space:]]) && $details =~ Ready ]]
@@ -281,7 +282,7 @@ check_openshell_ready() {
 
 check_provider() {
   local output rc
-  output=$(openshell --color never sandbox provider list agy -o json 2>/dev/null)
+  output=$(openshell_g --color never sandbox provider list agy -o json 2>/dev/null)
   rc=$?
   ACTUAL="provider gemini $([[ $output =~ gemini ]] && printf present || printf missing), rc=$rc"
   [[ $rc -eq 0 && $output =~ gemini ]]
@@ -304,14 +305,26 @@ check_curl_denied() {
   in_openshell curl -ksS --connect-timeout 3 --max-time 8 -o /dev/null \
     https://generativelanguage.googleapis.com/ >/dev/null 2>&1
   rc=$?
-  logs=$(openshell --color never logs agy --source sandbox -n 500 2>/dev/null) || logs=""
+  # OCSF events can arrive after sandbox exec returns. Poll briefly so a real
+  # supervisor denial is not reported as missing due only to log latency.
+  logs=""
+  for _ in {1..10}; do
+    logs=$(openshell_g --color never logs agy --source sandbox -n 500 2>/dev/null) || logs=""
+    [[ $logs =~ DENIED && $logs =~ transparent_tcp_policy_denied ]] && break
+    sleep 1
+  done
   ACTUAL="curl rc=$rc, DENIED=$([[ $logs =~ DENIED ]] && printf yes || printf no), transparent_tcp_policy_denied=$([[ $logs =~ transparent_tcp_policy_denied ]] && printf yes || printf no)"
   [[ $rc -ne 0 && $logs =~ DENIED && $logs =~ transparent_tcp_policy_denied ]]
 }
 
 check_l7_allowed() {
   local logs
-  logs=$(openshell --color never logs agy --source sandbox -n 500 2>/dev/null) || logs=""
+  logs=""
+  for _ in {1..10}; do
+    logs=$(openshell_g --color never logs agy --source sandbox -n 500 2>/dev/null) || logs=""
+    [[ $logs =~ HTTP:POST && $logs =~ ALLOWED && $logs =~ engine:l7 ]] && break
+    sleep 1
+  done
   ACTUAL="HTTP:POST=$([[ $logs =~ HTTP:POST ]] && printf yes || printf no), ALLOWED=$([[ $logs =~ ALLOWED ]] && printf yes || printf no), engine:l7=$([[ $logs =~ engine:l7 ]] && printf yes || printf no)"
   [[ $logs =~ HTTP:POST && $logs =~ ALLOWED && $logs =~ engine:l7 ]]
 }
@@ -326,9 +339,8 @@ check_landlock() {
 
 check_openshell_kata_runtime() {
   local output
-  output=$(oc_k -n "$NAMESPACE" get pod \
-    -l 'openshell.ai/sandbox-name=agy,openshell.ai/boundary-role=workload' \
-    -o jsonpath='{.items[0].spec.runtimeClassName}' 2>/dev/null) || output=""
+  output=$(oc_k -n "$NAMESPACE" get pod default--agy \
+    -o jsonpath='{.spec.runtimeClassName}' 2>/dev/null) || output=""
   ACTUAL="runtimeClassName=${output:-missing}"
   [[ $output == openshell-kata ]]
 }
@@ -429,7 +441,7 @@ case "$MODE" in
     if [[ $MODE == openshell-kata ]]; then
       check_case kata-runtime "OpenShell workload pod uses the Kata RuntimeClass" \
         "runtimeClassName=openshell-kata" \
-        "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE get pod -l openshell.ai/sandbox-name=agy,openshell.ai/boundary-role=workload" check_openshell_kata_runtime
+        "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE get pod default--agy" check_openshell_kata_runtime
     fi
     ;;
   workbench)

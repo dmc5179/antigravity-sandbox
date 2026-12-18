@@ -1,7 +1,6 @@
 ---
-# The Kubeflow notebook controller conventionally adds notebook-name=<name>
-# to the generated pod. Verify that label on the RHOAI version in use before
-# relying on this policy; this manifest has not yet been tested on a cluster.
+# The Kubeflow notebook controller adds notebook-name=<name> to the generated
+# pod. Tested on RHOAI 3.5 (2026-12-17); recheck after controller upgrades.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

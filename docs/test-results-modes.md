@@ -109,3 +109,47 @@ failing with no other change: connections to the IPs pods resolved
 connect right away. This cluster doesn't use DNSNameResolver, and OVN's
 resolved set lags behind Google's rotating IPs. The rule is kept as it is and
 documented. See the workarounds in `deploy/openshell/README.md`.
+
+## Batch 1: provider, hardening, workbench policy and `verify.sh` (2026-12-17)
+
+Same cluster after a power cycle: OpenShell 0.1.7 (`0.1.7-rhaiv.0`), OSC 1.14.0,
+RHOAI 3.5. Image `quay.io/danclark/agy-sandbox@sha256:1fa6a9b5…` (agy 1.5.32 at
+`/usr/local/lib/agy/antigravity`). Placeholder key only, so no real model
+response.
+
+- **Gemini provider (modes 2 and 4, runc and Kata):**
+  - `openshell provider profile lint` passed `deploy/openshell/gemini-provider-profile.yaml`
+    unchanged, and `scripts/seed-gemini-provider.sh` created provider `gemini`.
+  - In the sandbox, `GEMINI_API_KEY` held only an `openshell:resolve:env:…`
+    placeholder.
+  - OpenShell added its own policy for the provider: the supervisor logged
+    `HTTP:POST … ALLOWED … [policy:_provider_gemini engine:l7]`, and `curl` from
+    the same sandbox got `transparent_tcp_policy_denied`.
+  - Google returned `API_KEY_INVALID`. With a placeholder stored as the key,
+    that response is the same whether or not the supervisor swapped the key in,
+    and OpenShell doesn't log the swap. **The key swap itself isn't proven
+    yet.**
+- **Hardening (runc and Kata):** both runtimes accepted
+  `landlock.compatibility: hard_requirement`, the sandbox became Ready, and
+  `touch /usr/x` failed. agy ran from `/usr/local/lib/agy`, and `/opt/agy` was
+  absent.
+- **Gateway runtime switch:** to get runc in mode 2, `helm upgrade --reuse-values
+  --set-string server.defaultRuntimeClassName=""` dropped the field, and setting
+  it back to `openshell-kata` restored mode 4.
+- **Workbench NetworkPolicy:** 13 of 13 checks passed. The pod rolled to the new
+  digest by itself.
+  - `notebook-name=agy` selected it, alongside the controller's own
+    `agy-ctrl-np` and `agy-kube-rbac-proxy-np`.
+  - The dashboard sign-in redirect worked, and `kube-rbac-proxy` showed no API
+    errors.
+  - Gemini and the Kubernetes API were reachable. A cross-namespace service
+    timed out, and cloud metadata was refused.
+- **`scripts/verify.sh`:** 48 PASS, 0 FAIL across all five modes (sandbox 10,
+  kata 14, openshell 9, openshell-kata 10, workbench 5). Three script fixes came
+  out of the live run:
+  - select the OpenShell workload pod by name (`default--agy`)
+  - always pass `-g <gateway>`
+  - poll for OCSF events, which can arrive a few seconds after the command
+    returns
+- In this run the EgressFirewall `dnsName` rule matched, so no temporary CIDR
+  allows were needed.

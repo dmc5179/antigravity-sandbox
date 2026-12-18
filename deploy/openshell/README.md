@@ -22,17 +22,24 @@ Sandbox names are limited to 19 characters; this repo uses `agy`.
 `policy-agy.yaml` is OpenShell's primary per-sandbox egress control. The
 optional EgressFirewall is a namespace-wide second layer.
 
-**Status: NOT YET TESTED ON A CLUSTER.** The image now installs the agent at
-`/usr/local/lib/agy/antigravity`, inside the policy's default read-only `/usr`
-tree, and the policy requires complete Landlock enforcement. Confirm sandbox
-creation on both RHCOS and Kata; the Kata guest kernel must support every rule.
+The image installs the agent at `/usr/local/lib/agy/antigravity`, inside the
+policy's default read-only `/usr` tree, and the policy requires complete
+Landlock enforcement (`hard_requirement`). Tested 2026-12-17 on OpenShell 0.1.7:
+both runc and Kata accepted the policy, and a write under `/usr` was denied.
 
 ## Gemini key as a provider
 
-**Status: implemented, NOT YET TESTED ON A CLUSTER.** In particular, it is not
-yet verified that `agy` sends the key in the `x-goog-api-key` header. If it
-sends `?key=` in the URL instead, OpenShell will not substitute the provider
-credential.
+**Status:** tested 2026-12-17 on OpenShell 0.1.7 with a placeholder key, on runc
+and Kata.
+- The profile passed `provider profile lint` unchanged.
+- The sandbox saw only an `openshell:resolve:env:` placeholder.
+- `agy` sends the key only in `x-goog-api-key`
+  ([agy-network-behaviour.md](../../docs/agy-network-behaviour.md)).
+- The supervisor allowed its POST under the provider's own policy
+  (`_provider_gemini`), and `curl` was denied.
+- **Not yet proven:** the actual key swap. With a placeholder stored as the
+  key, Google's rejection is identical either way, and OpenShell doesn't log
+  the swap.
 
 Seed the gateway once, or rerun the script to rotate the key. The script reads
 the key from its environment, passes only the environment-variable name to the

@@ -53,7 +53,9 @@ TCP 6443 rule uses `0.0.0.0/0`. After deployment, inspect the `default/kubernete
 EndpointSlice addresses and replace that CIDR with exact API endpoint CIDRs
 when they are stable. A public API endpoint on port 443 is already covered by
 the public-HTTPS rule. These assumptions, the `notebook-name: agy` pod label,
-and the router namespace label have not yet been tested on a cluster.
+router ingress, DNS, public HTTPS, API access, and blocking of private and
+link-local addresses were tested on RHOAI 3.5 with OVN-Kubernetes on
+2026-12-17.
 
 ### Optional Google-only layer
 
