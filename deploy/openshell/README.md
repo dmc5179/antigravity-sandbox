@@ -133,7 +133,21 @@ The supervisor logged the request as an L7-allowed `POST` to
 certificate workaround was needed.
 
 A recreated sandbox also worked with a rule allowing only `POST` on that exact
-path. That rule is model-version-specific, so the checked-in policy uses
-`access: read-write` to avoid breaking when `agy` changes its default Gemini
-model. See `test-results/REST-SUMMARY.md` and the `rest-*.txt` artifacts for the
-measured results.
+path.
+
+### POST-only, any model (current default)
+
+Since 2026-12-17 the provider profile allows only
+`POST /v1beta/models/*:streamGenerateContent`, with a wildcard for the model,
+and `policy-agy.yaml` no longer has its own Gemini rule. OpenShell network rules
+are a union, so the restriction only holds when the provider's rule
+(`_provider_gemini`) is the only rule for the host. Tested on OpenShell 0.1.7:
+- agy's model call was allowed (`API_KEY_INVALID` with a placeholder key).
+- `GET /v1beta/models` got an L7 403 (`HTTP:GET … DENIED … engine:l7`).
+- `POST …:generateContent` got an L7 403.
+
+This was tested with headless `agy -p` only. If an interactive feature needs
+another endpoint (for example `countTokens`), it will be denied; add a rule to
+the profile's `rules` list. `--key-in-sandbox` mode attaches no provider, so it
+uses `policy-agy-key-in-sandbox.yaml`, which keeps the broader `read-write`
+rule.

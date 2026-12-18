@@ -153,3 +153,23 @@ response.
     returns
 - In this run the EgressFirewall `dnsName` rule matched, so no temporary CIDR
   allows were needed.
+
+## Batch 2: POST-only Gemini rule and NetworkPolicy inventory (2026-12-17)
+
+- **POST-only:** OpenShell network rules are a union. A sandbox created with
+  both the provider and the old `gemini_api` policy rule had two `read-write`
+  rules for the host (`gemini_api` and `_provider_gemini`). The restriction
+  only took effect when the profile endpoint carried an L7 rule (`POST
+  /v1beta/models/*:streamGenerateContent`) and the policy's own Gemini rule was
+  removed. With that, 0.1.7 accepted the profile, agy's call was allowed
+  (`API_KEY_INVALID`), a `GET /v1beta/models` and a `POST …:generateContent`
+  got HTTP 403 with `DENIED … engine:l7`. This is now the checked-in default.
+- **NetworkPolicies in `openshell-agy`:** nothing was missing. The 0.1.7 chart
+  and controller already restrict the gateway (router, supervisors, dashboard
+  to 8080; monitoring to 9090), the supervisors (gateway to 2222), the workload
+  pods (their supervisor to 5500, plus a per-sandbox `os-control-*` policy that
+  pairs the two pods) and the dashboard (router to 4180). No policy was added.
+- **Gemini EgressFirewall rule:** not tested live. The installer's namespace
+  EgressFirewall ends in `Deny 0.0.0.0/0`, so the Gemini allow is needed for as
+  long as that EgressFirewall exists. Dropping it is an installer decision in
+  openshell-openshift.

@@ -1,0 +1,40 @@
+# yamllint disable rule:document-start rule:comments-indentation
+# Policy for deploy.sh --openshell --key-in-sandbox (legacy: the real key is
+# in the sandbox and no provider is attached, so this file carries the Gemini
+# rule). Prefer the provider mode and policy-agy.yaml.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /var/log
+    - /proc
+    - /dev/urandom
+  read_write:
+    - /tmp
+    - /dev/null
+# hard_requirement makes sandbox creation fail if the node kernel cannot enforce
+# every rule. RHCOS on OCP 4.19+ has Landlock; under Kata the guest kernel must
+# too. Tested on runc and Kata (OpenShell 0.1.7, 2026-12-17).
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  gemini_api:
+    endpoints:
+      - host: generativelanguage.googleapis.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /usr/local/lib/agy/antigravity
+  # Uncomment to permit the agy executable to reach GitHub.
+  # github:
+  #   endpoints:
+  #     - host: github.com
+  #       port: 443
+  #       protocol: tcp
+  #   binaries:
+  #     - path: /usr/local/lib/agy/antigravity

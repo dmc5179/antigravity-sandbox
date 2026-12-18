@@ -25,6 +25,12 @@ endpoints:
   - host: generativelanguage.googleapis.com
     port: 443
     protocol: rest
-    access: read-write
     enforcement: enforce
+    # Only agy's model call (docs/agy-network-behaviour.md). Tested 2026-12-17:
+    # GET and other paths get L7 403. Widen with more rules if an agy feature
+    # needs another endpoint.
+    rules:
+      - allow:
+          method: POST
+          path: /v1beta/models/*:streamGenerateContent
 binaries: [/usr/local/lib/agy/antigravity]

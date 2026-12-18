@@ -129,6 +129,7 @@ ensure_gateway_egress() {
 
 run_openshell() {
   local policy=deploy/openshell/policy-agy.yaml
+  $key_in_sandbox && policy=deploy/openshell/policy-agy-key-in-sandbox.yaml
   # HOME must expand in the sandbox, not in this deployment shell.
   # shellcheck disable=SC2016
   local sandbox_command='mkdir -p "$HOME/.gemini/antigravity-cli" && printf '\''%s\n'\'' '\''{"modelProvider":"gemini"}'\'' > "$HOME/.gemini/antigravity-cli/settings.json" && exec sleep infinity'

@@ -15,24 +15,21 @@ filesystem_policy:
     - /dev/null
 # hard_requirement makes sandbox creation fail if the node kernel cannot enforce
 # every rule. RHCOS on OCP 4.19+ has Landlock; under Kata the guest kernel must
-# too (to be verified on the cluster).
+# too. Tested on runc and Kata (OpenShell 0.1.7, 2026-12-17).
 landlock:
   compatibility: hard_requirement
-network_policies:
-  gemini_api:
-    endpoints:
-      - host: generativelanguage.googleapis.com
-        port: 443
-        protocol: rest
-        enforcement: enforce
-        access: read-write
-    binaries:
-      - path: /usr/local/lib/agy/antigravity
-  # Uncomment to permit the agy executable to reach GitHub.
-  # github:
-  #   endpoints:
-  #     - host: github.com
-  #       port: 443
-  #       protocol: tcp
-  #   binaries:
-  #     - path: /usr/local/lib/agy/antigravity
+# No network_policies here: the Gemini provider attached by deploy.sh adds its
+# own rule (_provider_gemini) from deploy/openshell/gemini-provider-profile.yaml,
+# which allows only POST /v1beta/models/*:streamGenerateContent from the agy
+# binary. Network rules are a union, so a second Gemini rule here would widen
+# that. --key-in-sandbox mode (no provider) uses policy-agy-key-in-sandbox.yaml.
+#
+# To let the agy executable reach GitHub, add:
+# network_policies:
+#   github:
+#     endpoints:
+#       - host: github.com
+#         port: 443
+#         protocol: tcp
+#     binaries:
+#       - path: /usr/local/lib/agy/antigravity

@@ -106,12 +106,13 @@ runtimes accepted the policy, and a write under `/usr` was denied.
   header may reach other services on the same front ends, possibly including
   ones an attacker hosts on Google Cloud. Not tested here. The OpenShell
   supervisor checks the host at L7, so modes 2 and 4 don't have this gap.
-- **Allowed doesn't mean harmless.** In modes 2 and 4, `agy` can still make any
-  request to the Gemini API with your key, including the Files and cached
-  content endpoints. A tighter policy that allows only `POST` to specific model
-  paths is possible, but it breaks when `agy` changes its default model
-  (see "Protocol `rest`" in
-  [deploy/openshell/README.md](../deploy/openshell/README.md)).
+- **Allowed doesn't mean harmless.** In modes 2 and 4 the provider allows only
+  `POST /v1beta/models/*:streamGenerateContent` (tested: other methods and
+  paths get an L7 403). `agy` can still send any prompt or content to any
+  Gemini model under your key. In `--key-in-sandbox` mode the broader
+  `read-write` rule applies, which also reaches the Files and cached-content
+  endpoints. See "Protocol `rest`" in
+  [deploy/openshell/README.md](../deploy/openshell/README.md).
 - **The workbench policy is version-sensitive.** It depends on the
   controller adding `notebook-name: agy`, the router namespace carrying the
   expected ingress-policy label, and API service traffic reaching endpoints on
