@@ -400,7 +400,7 @@ case "$MODE" in
     check_case public-egress "non-Google public HTTPS follows EgressFirewall mode" \
       "blocked with EgressFirewall; reachable without it" \
       "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE get egressfirewall default --ignore-not-found; oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE exec agy -c agy -- curl --max-time 8 https://github.com/" check_public_egress
-    check_case agy-version "agy reports the pinned version" "1.5.32" \
+    check_case agy-version "agy reports the pinned version" "1.6.0" \
       "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE exec agy -c agy -- agy --version" check_direct_version
     if $LIVE_GEMINI; then model_expected="response contains pong"; else model_expected="API_KEY_INVALID"; fi
     check_case gemini "agy reaches the Gemini API" "$model_expected" \
@@ -451,7 +451,7 @@ case "$MODE" in
       "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE get pod -l notebook-name=agy" check_notebook_pod
     check_case network-policy "agy-workbench-network NetworkPolicy is present" "present" \
       "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE get networkpolicy agy-workbench-network" check_workbench_network_policy
-    check_case agy-version "agy reports the pinned version in the notebook container" "1.5.32" \
+    check_case agy-version "agy reports the pinned version in the notebook container" "1.6.0" \
       "oc --kubeconfig $KUBECONFIG_PATH -n $NAMESPACE exec <notebook-pod> -c agy -- agy --version" check_workbench_version
     ;;
 esac

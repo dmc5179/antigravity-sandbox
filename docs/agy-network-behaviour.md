@@ -1,7 +1,7 @@
-# Antigravity CLI 1.5.32 network behavior
+# Antigravity CLI 1.6.0 network behavior
 
 Measured locally on 2026-12-17 with
-`quay.io/danclark/agy-sandbox:1.5.32` (`agy --version` reported `1.5.32`) and
+`quay.io/danclark/agy-sandbox:1.6.0` (`agy --version` reported `1.6.0`) and
 mitmproxy 12.2.1. The only credential used was the dummy value built into the
 capture script. No cluster was involved.
 
@@ -38,7 +38,7 @@ does not require HTTP/2 and accepts an HTTP/1.1 REST proxy for this operation.
 ## OpenShell implications
 
 The `auth_style: header` and `header_name: x-goog-api-key` settings in
-`deploy/openshell/gemini-provider-profile.yaml` match agy 1.5.32's measured
+`deploy/openshell/gemini-provider-profile.yaml` match agy 1.6.0's measured
 behavior. OpenShell header substitution should therefore work; query-parameter
 substitution is not needed.
 

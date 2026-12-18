@@ -4,7 +4,7 @@
 # GEMINI_API_KEY; the supervisor substitutes the credential only for requests
 # allowed by this profile.
 #
-# agy 1.5.32 sends GEMINI_API_KEY only in the x-goog-api-key header
+# agy 1.6.0 sends GEMINI_API_KEY only in the x-goog-api-key header
 # (docs/agy-network-behaviour.md). Lint passed on OpenShell 0.1.7, and the
 # placeholder was tested on the cluster; the key swap is not yet proven.
 id: gemini

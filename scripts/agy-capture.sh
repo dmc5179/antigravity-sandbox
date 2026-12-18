@@ -1,9 +1,9 @@
 #!/bin/bash
-# Capture agy 1.5.32 HTTPS request metadata without retaining credential values.
+# Capture agy 1.6.0 HTTPS request metadata without retaining credential values.
 set -euo pipefail
 
 readonly DUMMY_DEFAULT='AIzaDUMMY-not-a-real-key-0000000000000'
-readonly AGY_IMAGE='quay.io/danclark/agy-sandbox:1.5.32'
+readonly AGY_IMAGE='quay.io/danclark/agy-sandbox:1.6.0'
 readonly MITM_IMAGE='docker.io/mitmproxy/mitmproxy:12.2.1'
 
 allow_real=false
