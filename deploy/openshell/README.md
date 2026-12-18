@@ -37,9 +37,10 @@ and Kata.
   ([agy-network-behaviour.md](../../docs/agy-network-behaviour.md)).
 - The supervisor allowed its POST under the provider's own policy
   (`_provider_gemini`), and `curl` was denied.
-- **Not yet proven:** the actual key swap. With a placeholder stored as the
-  key, Google's rejection is identical either way, and OpenShell doesn't log
-  the swap.
+- The swap was proven with an echo test: a test provider with the same header
+  style stored a fake marker, and an echo server in the cluster received the
+  marker while the sandbox held only the placeholder.
+- **Not yet run:** a real Gemini key end to end.
 
 Seed the gateway once, or rerun the script to rotate the key. The script reads
 the key from its environment, passes only the environment-variable name to the

@@ -88,8 +88,8 @@ separate path under `workbench/` and `deploy/workbench/`.
 In the direct Sandbox and workbench modes, the Gemini key is visible to the
 agent. The OpenShell modes now attach a provider so the sandbox should hold
 only a placeholder while the supervisor supplies the real key to the Gemini
-API. The placeholder was tested on the cluster; the key swap itself is not yet
-proven, because that needs a real key. The explicit
+API. The placeholder and the swap (with an echo server and a fake key) were
+tested on the cluster; a real Gemini key hasn't been tried yet. The explicit
 `--key-in-sandbox` compatibility flag restores the old, exposed-key behavior.
 See [docs/security-posture.md](docs/security-posture.md) for what a compromised
 `agy` can and can't do in each mode.

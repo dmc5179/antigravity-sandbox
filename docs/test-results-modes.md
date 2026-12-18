@@ -173,3 +173,26 @@ response.
   EgressFirewall ends in `Deny 0.0.0.0/0`, so the Gemini allow is needed for as
   long as that EgressFirewall exists. Dropping it is an installer decision in
   openshell-openshift.
+
+## Provider key swap (echo test) and SPIFFE CSI check (2026-12-17)
+
+OpenShell 0.1.7 gateway in `openshell-agy`, Kata runtime, fake credentials only.
+
+- **Provider key swap: proven.** A temporary echo server (UBI Python, pinned
+  by digest, restricted-v2) ran in the gateway namespace. A test provider
+  profile stored a fake marker string with `auth_style: header`,
+  `header_name: x-goog-api-key`. Inside the sandbox, `printenv` showed only
+  `openshell:resolve:env:…_ECHO_TEST_TOKEN`. curl sent that placeholder in
+  `x-goog-api-key`, and the echo server received the marker. The placeholder
+  never reached it. The supervisor logged `HTTP:POST ALLOWED … [policy:_provider_echo_test
+  engine:l7]`. Plain HTTP to a cluster Service worked with no `allowed_ips`
+  and no NetworkPolicy change. Everything was deleted afterwards.
+- **SPIFFE CSI: not mounted; needs a gateway setting.** ZTWIM's fallback
+  ClusterSPIFFEID covers the gateway namespace, so a sandbox pod would get
+  `spiffe://<trust-domain>/ns/openshell-agy/sa/openshell-sandbox`. All
+  sandboxes run as the `openshell-sandbox` service account, so they would
+  share that one ID. The `csi.spiffe.io` driver runs on the Kata node. The
+  only way to add the volume is `openshell sandbox create --driver-config-json`,
+  which needs `server.drivers.kubernetes.allowDriverConfig=true` in the
+  gateway's Helm values. That is off, and it was not changed. The mount and
+  SVID fetch are untested.
