@@ -60,6 +60,18 @@ of agy. Their checkbox, ticked by default, lets Google collect your
 collection as off (agy 1.6.0, tested locally). agy's separate usage logs to
 `play.googleapis.com` aren't affected by any setting. See
 [security-posture.md](docs/security-posture.md).
+
+The seed only applies to a home where agy hasn't run before. If agy already
+started once in that home (for example a workbench home volume), it keeps
+`~/.gemini/antigravity-cli/cache/onboarding.json`, which overrides the
+setting. Move that file aside to skip the screens:
+
+```bash
+mv ~/.gemini/antigravity-cli/cache/onboarding.json{,.bak}
+```
+
+agy still asks once per folder whether to trust its contents. The seeded
+settings leave that choice to the user.
 See [Upgrading agy](docs/upgrading-agy.md) to update the pinned release.
 
 ```bash

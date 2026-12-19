@@ -239,3 +239,32 @@ service-account token path in the agy container only.
   `agents` realm was passed through to the code-server container. The same
   request without a token was redirected to Keycloak.
 - `scripts/verify.sh --mode workbench` passed 5/5.
+
+## agy 1.6.1: interactive mode and the workbench (2026-12-19)
+
+Images `agy-sandbox:1.6.1` (`sha256:3d86abe8…`) and `workbench-1.6.1`
+(`sha256:c18f44be…`). Placeholder Gemini key only.
+
+- **OpenShell on Kata, interactive:** with `consumerOnboardingComplete`
+  seeded by `deploy.sh`, a fresh sandbox home skipped agy's first-run screens.
+  agy asked once whether to trust the workspace folder, then sent the prompt
+  and showed `API_KEY_INVALID`. The supervisor allowed only `POST`s to
+  `/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent` and
+  `/v1beta/models/gemini-3.1-flash-lite:streamGenerateContent`, under
+  `_provider_gemini` at L7. It denied agy's connections to
+  `play.googleapis.com` (telemetry) and `www.gstatic.com` (fetched by the
+  interactive UI), and curl's connection to the Gemini host. agy worked
+  despite those denies. Headless `agy -p` worked too, and
+  `scripts/verify.sh --mode openshell-kata` passed 10/10.
+- **Workbench:** rolled to the 1.6.1 image with the token mask kept, and
+  `scripts/verify.sh --mode workbench` passed 5/5. The agy container still had
+  no token (a tokenless API call got 403). Interactive agy still showed the
+  first-run screens, even after `consumerOnboardingComplete` was added to the
+  existing `settings.json`. The home volume also had
+  `~/.gemini/antigravity-cli/cache/onboarding.json` from an earlier first
+  run, with its completion flags false, and agy 1.6.1 follows that file.
+- **Workbench fix:** after `cache/onboarding.json` was moved to
+  `onboarding.json.bak`, interactive agy skipped the first-run screens and
+  went straight to the folder-trust question. That question was left
+  unanswered. agy then rewrote `onboarding.json` with
+  `consumerOnboardingComplete: true`.
