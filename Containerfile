@@ -11,9 +11,9 @@
 # --- Stage 1: download and verify the agy release -----------------------------
 FROM registry.access.redhat.com/ubi9/ubi-minimal:latest AS fetch
 
-ARG AGY_VERSION=1.6.0
-ARG AGY_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-x64/cli_linux_x64.tar.gz
-ARG AGY_SHA512=213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843
+ARG AGY_VERSION=1.6.1
+ARG AGY_URL=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.1-5833254750781440/linux-x64/cli_linux_x64.tar.gz
+ARG AGY_SHA512=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0
 
 RUN microdnf install -y tar gzip && microdnf clean all
 RUN curl -fsSL -o /tmp/agy.tar.gz "${AGY_URL}" \
@@ -25,7 +25,7 @@ RUN curl -fsSL -o /tmp/agy.tar.gz "${AGY_URL}" \
 # --- Stage 2: runtime ------------------------------------------------------------
 FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
 
-ARG AGY_VERSION=1.6.0
+ARG AGY_VERSION=1.6.1
 LABEL name="agy-sandbox" \
       summary="Google Antigravity CLI for OpenShift Agent Sandbox" \
       io.k8s.description="Google Antigravity CLI (agy) on UBI 9, arbitrary-UID friendly" \
