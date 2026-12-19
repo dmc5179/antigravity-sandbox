@@ -196,3 +196,30 @@ OpenShell 0.1.7 gateway in `openshell-agy`, Kata runtime, fake credentials only.
   which needs `server.drivers.kubernetes.allowDriverConfig=true` in the
   gateway's Helm values. That is off, and it was not changed. The mount and
   SVID fetch are untested.
+
+## agy 1.6.0 on the cluster (2026-12-18)
+
+Images `agy-sandbox:1.6.0` (`sha256:3367679b…`) and `workbench-1.6.0`
+(`sha256:7f6db767…`). Placeholder Gemini key only: no real key was available,
+so a real-key call is still untested.
+
+- **Workbench:** the Notebook rolled to the new digest, the pod came back 2/2
+  with agy 1.6.0, and `scripts/verify.sh --mode workbench` passed 5/5.
+- **OpenShell on Kata, POST-only provider:** headless `agy -p` reached Google
+  (`API_KEY_INVALID`). The model call was `POST
+  /v1beta/models/gemini-3.1-pro-preview:streamGenerateContent`, allowed by
+  `_provider_gemini` at L7. `scripts/verify.sh --mode openshell-kata` passed
+  10/10.
+- **Denied, as intended:** agy's keyless telemetry to `play.googleapis.com`
+  (about 100 connection attempts in the run) and, during interactive first-run
+  onboarding, `www.gstatic.com`. curl to the Gemini host was denied too. agy's
+  headless call worked despite these denies.
+- **Interactive agy: not verified.** In three tries through a pseudo-terminal,
+  agy stopped at its first-run onboarding (terms and data-use screens) and
+  never sent a prompt. Whether interactive mode needs more endpoints is still
+  unknown.
+- **Kubernetes API tokens (read-only check):** the OpenShell workload pod
+  sets `automountServiceAccountToken: false` and has no token. Its supervisor
+  pod has a projected token for audience `openshell-gateway` only (1 h). The
+  workbench pod has the usual service-account token for the cluster API, in
+  both containers.

@@ -71,7 +71,7 @@ runtimes accepted the policy, and a write under `/usr` was denied.
 |---|---|---|---|---|
 | Inside the agent's environment | Real Gemini key, from Secret `gemini-api-key` | Placeholder only (tested) | Real Gemini key, from `openshell sandbox create --env` | Real Gemini key, from Secret `gemini-api-key` (optional) |
 | Where else the key lives | The Secret in `agy-sandbox` | The gateway's encrypted credential store | The OpenShell gateway's sandbox spec; also briefly in `deploy.sh`'s process arguments on the workstation that runs it | The Secret in `agy-workbench` |
-| Kubernetes API token in the pod | None (`automountServiceAccountToken: false`) | Not checked | Not checked | The workbench service account's token (not checked) |
+| Kubernetes API token in the pod | None (`automountServiceAccountToken: false`) | None in the workload pod (tested 2026-12-18). The separate supervisor pod has a projected token for the OpenShell gateway audience only, 1 h | Not checked (same pod settings as provider mode expected) | Yes: a projected token for the cluster API (SA `agy`, ~1 h, renewed automatically), in both the agy and `kube-rbac-proxy` containers (tested 2026-12-18). The SA has `system:auth-delegator` (TokenReview, SubjectAccessReview) and create/read/update/delete on `lmevaljobs` in `agy-workbench` (RBAC read by the cluster's lab controller, 2026-12-18) |
 | Who else can read the key | Anyone who can read Secrets or `exec` into pods in the namespace | OpenShell gateway administrators | Anyone who can read the Sandbox or pods in the gateway namespace, or use the OpenShell CLI on that gateway | Anyone who can read Secrets or `exec` into pods in the namespace |
 
 ## What you're trusting
@@ -110,6 +110,12 @@ runtimes accepted the policy, and a write under `/usr` was denied.
   header may reach other services on the same front ends, possibly including
   ones an attacker hosts on Google Cloud. Not tested here. The OpenShell
   supervisor checks the host at L7, so modes 2 and 4 don't have this gap.
+- **The workbench's agent holds a cluster API token.** RHOAI mounts the
+  `agy` service account's token into the agy container itself, not only into
+  the `kube-rbac-proxy` sidecar. A compromised `agy` in the workbench can
+  call the Kubernetes API with that account's rights: TokenReview and
+  SubjectAccessReview (`system:auth-delegator`), and managing `lmevaljobs` in
+  the namespace. The OpenShell workload pod has no such token.
 - **Allowed doesn't mean harmless.** In modes 2 and 4 the provider allows only
   `POST /v1beta/models/*:streamGenerateContent` (tested: other methods and
   paths get an L7 403). `agy` can still send any prompt or content to any
