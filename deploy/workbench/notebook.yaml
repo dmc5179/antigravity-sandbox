@@ -71,6 +71,12 @@ spec:
               readOnly: true
             - name: shm
               mountPath: /dev/shm
+            # Keeps the service-account API token out of the agent container. Automount
+            # stays on, so Kubernetes still mounts the token in the injected kube-rbac-proxy,
+            # which needs it for TokenReview/SubjectAccessReview. Tested on RHOAI 3.5, 2026-12-18.
+            - name: agy-no-api-token
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
       enableServiceLinks: false
       volumes:
         - name: home
@@ -82,3 +88,5 @@ spec:
         - name: shm
           emptyDir:
             medium: Memory
+        - name: agy-no-api-token
+          emptyDir: {}

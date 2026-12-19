@@ -30,6 +30,26 @@ DASHBOARD_HOST=$(oc -n redhat-ods-applications get route rhods-dashboard \
 echo "https://${DASHBOARD_HOST}/notebook/agy-workbench/agy"
 ```
 
+## Kubernetes API token
+
+By default Kubernetes mounts the `agy` service account's API token into every
+container in the pod, so agy could call the cluster API as that account.
+`notebook.yaml` mounts an empty read-only volume (`agy-no-api-token`) over
+`/var/run/secrets/kubernetes.io/serviceaccount` in the agy container only.
+Kubernetes skips its token mount for that container and still gives the token
+to the injected `kube-rbac-proxy`, which needs it to check logins. Don't set
+`automountServiceAccountToken: false` instead: that also removes the proxy's
+token and breaks workbench access.
+
+Tested on RHOAI 3.5 (2026-12-18). Recheck it after RHOAI or OpenShift
+upgrades, because it relies on Kubernetes' per-container mount rule rather
+than an RHOAI setting:
+
+```bash
+oc -n agy-workbench exec agy-0 -c agy -- \
+  sh -c 'test ! -e /var/run/secrets/kubernetes.io/serviceaccount/token && echo no-token'
+```
+
 ## Network access
 
 The default NetworkPolicy allows ingress only from the OpenShift router

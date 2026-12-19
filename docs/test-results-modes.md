@@ -223,3 +223,19 @@ so a real-key call is still untested.
   pod has a projected token for audience `openshell-gateway` only (1 h). The
   workbench pod has the usual service-account token for the cluster API, in
   both containers.
+
+## Workbench: API token kept out of the agy container (2026-12-18)
+
+RHOAI 3.5. `notebook.yaml` mounts an empty read-only volume over the
+service-account token path in the agy container only.
+
+- The agy container's token directory was empty. A SelfSubjectReview from
+  inside it, sent without a token, got 403.
+- The `kube-rbac-proxy` sidecar still had its projected token, stayed ready
+  with no restarts, and logged no TokenReview or SubjectAccessReview errors.
+- After more than 5 minutes Ready, the pod was unchanged and the mount was
+  still there, so the notebook controller's reconcile keeps it.
+- A request through the workbench URL with a fresh OIDC token from the
+  `agents` realm was passed through to the code-server container. The same
+  request without a token was redirected to Keycloak.
+- `scripts/verify.sh --mode workbench` passed 5/5.
