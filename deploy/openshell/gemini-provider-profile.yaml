@@ -4,9 +4,10 @@
 # GEMINI_API_KEY; the supervisor substitutes the credential only for requests
 # allowed by this profile.
 #
-# agy 1.6.0 sends GEMINI_API_KEY only in the x-goog-api-key header
+# agy 1.5.32 and 1.6.0 send GEMINI_API_KEY only in the x-goog-api-key header
 # (docs/agy-network-behaviour.md). Lint passed on OpenShell 0.1.7, and the
-# placeholder was tested on the cluster; the key swap is not yet proven.
+# placeholder and the key swap (echo test, fake key) were tested on the cluster.
+# A real Gemini key has not been tried.
 id: gemini
 display_name: Google Gemini
 description: Google Gemini Generative Language API for Antigravity CLI

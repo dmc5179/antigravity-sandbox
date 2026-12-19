@@ -73,14 +73,27 @@ if $check_only; then
     exit 10
 fi
 
-mapfile -t version_files < <(
-    rg -l -F --glob '!deploy/workbench/notebook.yaml' --glob '!docs/test-*.md' -- "$current_version" . \
-        | sed 's|^\./||' \
-        | sort -u
+# Only files that pin the version. Docs and comments that record which version
+# a test or capture actually ran against stay as they are: a bump doesn't
+# re-run those, so rewriting them would claim results nobody measured.
+readonly PIN_FILES=(
+    Containerfile
+    workbench/Containerfile
+    build.sh
+    deploy.sh
+    deploy/base/sandbox.yaml
+    scripts/verify.sh
+    scripts/agy-capture.sh
 )
+version_files=()
+for file in "${PIN_FILES[@]}"; do
+    if rg -q -F -- "$current_version" "$file"; then
+        version_files+=("$file")
+    fi
+done
 
 ((${#version_files[@]} > 0)) || {
-    printf 'No files contain the current version %s\n' "$current_version" >&2
+    printf 'No pin file contains the current version %s\n' "$current_version" >&2
     exit 1
 }
 

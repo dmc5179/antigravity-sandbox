@@ -1,7 +1,7 @@
-# Antigravity CLI 1.6.0 network behavior
+# Antigravity CLI network behavior (1.5.32 and 1.6.0)
 
 Measured locally on 2026-12-17 with
-`quay.io/danclark/agy-sandbox:1.6.0` (`agy --version` reported `1.6.0`) and
+`quay.io/danclark/agy-sandbox:1.5.32` (`agy --version` reported `1.5.32`) and
 mitmproxy 12.2.1. The only credential used was the dummy value built into the
 capture script. No cluster was involved.
 
@@ -27,6 +27,17 @@ carried the dummy key in a header, query parameter, or body. The key-location
 checks compare the complete header values, query values, and body in memory,
 but the recorder persists only header/query names and booleans, never values.
 
+### Rerun on 1.6.0
+
+Rerun locally on 2026-12-18 with `quay.io/danclark/agy-sandbox:1.6.0`
+(`sha256:3367679b…`), the same dummy key, and both capture modes. The results
+matched 1.5.32. The model request was again `POST
+/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent` with only `alt`
+in the query string. The dummy key appeared only in `x-goog-api-key`, and
+Google returned 400 over both HTTP/2 and HTTP/1.1. The other requests were
+keyless `POST play.googleapis.com/log` telemetry calls: two in the HTTP/2 run
+and three in the HTTP/1.1 run.
+
 ## HTTP version
 
 With normal ALPN negotiation, agy used HTTP/2 (`h2`) to mitmproxy and
@@ -38,7 +49,7 @@ does not require HTTP/2 and accepts an HTTP/1.1 REST proxy for this operation.
 ## OpenShell implications
 
 The `auth_style: header` and `header_name: x-goog-api-key` settings in
-`deploy/openshell/gemini-provider-profile.yaml` match agy 1.6.0's measured
+`deploy/openshell/gemini-provider-profile.yaml` match agy 1.5.32's and 1.6.0's measured
 behavior. OpenShell header substitution should therefore work; query-parameter
 substitution is not needed.
 

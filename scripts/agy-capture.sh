@@ -1,5 +1,5 @@
 #!/bin/bash
-# Capture agy 1.6.0 HTTPS request metadata without retaining credential values.
+# Capture agy HTTPS request metadata without retaining credential values.
 set -euo pipefail
 
 readonly DUMMY_DEFAULT='AIzaDUMMY-not-a-real-key-0000000000000'
