@@ -50,6 +50,16 @@ cannot replace it. The image runs under OpenShift's `restricted-v2` SCC with
 an arbitrary UID: `HOME=/home/agy` and `/workspace` are writable by group 0.
 On first run, `agy-wrapper.sh` copies `/etc/agy/settings.json`
 (a ConfigMap in the cluster) into `~/.gemini/antigravity-cli/`.
+The seeded settings (and the OpenShell sandbox's, written by `deploy.sh`)
+set `consumerOnboardingComplete: true`, which skips agy's first-run screens.
+Those screens link the
+[Antigravity CLI Terms of Service](https://antigravity.google/terms) and the
+[Google Privacy Policy](https://policies.google.com/privacy), which govern use
+of agy. Their checkbox, ticked by default, lets Google collect your
+"Interactions data". When the screens are skipped, agy's `/config` shows that
+collection as off (agy 1.6.0, tested locally). agy's separate usage logs to
+`play.googleapis.com` aren't affected by any setting. See
+[security-posture.md](docs/security-posture.md).
 See [Upgrading agy](docs/upgrading-agy.md) to update the pinned release.
 
 ```bash

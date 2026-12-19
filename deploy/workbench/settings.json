@@ -1,3 +1,4 @@
 {
-  "modelProvider": "gemini"
+  "modelProvider": "gemini",
+  "consumerOnboardingComplete": true
 }

@@ -38,6 +38,20 @@ Google returned 400 over both HTTP/2 and HTTP/1.1. The other requests were
 keyless `POST play.googleapis.com/log` telemetry calls: two in the HTTP/2 run
 and three in the HTTP/1.1 run.
 
+### Interactive mode and telemetry (1.6.0)
+
+In a local interactive run on 2026-12-18 (dummy key, first-run screens
+skipped through settings, telemetry hosts blocked at the proxy), agy made
+three `POST /v1beta/models/gemini-3.1-flash-lite:streamGenerateContent`
+calls and one `POST /v1beta/models/gemini-3.1-pro-preview:streamGenerateContent`
+call. All match the provider's POST-only rule. The first-run screens also
+fetch from `www.gstatic.com`.
+
+No agy setting or environment variable stopped the
+`play.googleapis.com/log` telemetry posts in the normal CLI. Turning
+telemetry off in `/config` didn't stop them. Only the `agy acp` subcommand
+has a `--disable-telemetry` flag. Block the host with egress rules instead.
+
 ## HTTP version
 
 With normal ALPN negotiation, agy used HTTP/2 (`h2`) to mitmproxy and

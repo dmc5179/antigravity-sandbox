@@ -77,6 +77,15 @@ router ingress, DNS, public HTTPS, API access, and blocking of private and
 link-local addresses were tested on RHOAI 3.5 with OVN-Kubernetes on
 2026-12-17.
 
+### agy telemetry
+
+agy 1.6.0 posts usage logs to `play.googleapis.com/log`, and no agy setting
+stops it (turning telemetry off in `/config` doesn't). With only the
+NetworkPolicy, the workbench sends those logs, because it allows public
+HTTPS. The EgressFirewall layer below should stop them, since it allows only
+the Gemini host's addresses. Google hosts can share front-end IP addresses,
+though, so that isn't guaranteed, and it hasn't been tested.
+
 ### Optional Google-only layer
 
 The component under `components/egress-firewall` adds the namespace's single

@@ -122,6 +122,14 @@ runtimes accepted the policy, and a write under `/usr` was denied.
   that reaches the sidecar still gets them. This relies on Kubernetes'
   per-container mount rule, not a documented RHOAI setting, so recheck it
   after upgrades.
+- **agy sends telemetry that can't be turned off in the CLI.** agy 1.6.0
+  posts usage logs to `play.googleapis.com/log`, in headless and interactive
+  mode. The capture saw no key in those requests. Turning telemetry off in
+  agy's `/config` didn't stop them, and no settings key or environment
+  variable did either (local test, 2026-12-18). Only egress rules stop it.
+  The OpenShell modes deny the host. The workbench sends it, because it
+  allows public HTTPS unless its optional EgressFirewall component is
+  applied. Modes 1 and 3 send it unless `--egress-firewall` is used.
 - **Allowed doesn't mean harmless.** In modes 2 and 4 the provider allows only
   `POST /v1beta/models/*:streamGenerateContent` (tested: other methods and
   paths get an L7 403). `agy` can still send any prompt or content to any
