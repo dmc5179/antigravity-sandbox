@@ -1,4 +1,4 @@
-# Antigravity CLI network behavior (1.5.32 and 1.6.0)
+# Antigravity CLI network behavior (1.5.32, 1.6.0 and 1.6.1)
 
 Measured locally on 2026-12-17 with
 `quay.io/danclark/agy-sandbox:1.5.32` (`agy --version` reported `1.5.32`) and
@@ -38,6 +38,14 @@ Google returned 400 over both HTTP/2 and HTTP/1.1. The other requests were
 keyless `POST play.googleapis.com/log` telemetry calls: two in the HTTP/2 run
 and three in the HTTP/1.1 run.
 
+### Rerun on 1.6.1
+
+Rerun locally on 2026-12-19 with `quay.io/danclark/agy-sandbox:1.6.1`
+(`sha256:3d86abe8…`), dummy key, both capture modes. The results matched 1.6.0:
+one `POST /v1beta/models/gemini-3.1-pro-preview:streamGenerateContent` with the
+key only in `x-goog-api-key` (Google returned 400), plus two keyless
+`POST play.googleapis.com/log` calls, over HTTP/2 and over HTTP/1.1.
+
 ### Interactive mode and telemetry (1.6.0)
 
 In a local interactive run on 2026-12-18 (dummy key, first-run screens
@@ -63,7 +71,7 @@ does not require HTTP/2 and accepts an HTTP/1.1 REST proxy for this operation.
 ## OpenShell implications
 
 The `auth_style: header` and `header_name: x-goog-api-key` settings in
-`deploy/openshell/gemini-provider-profile.yaml` match agy 1.5.32's and 1.6.0's measured
+`deploy/openshell/gemini-provider-profile.yaml` match agy 1.5.32's, 1.6.0's and 1.6.1's measured
 behavior. OpenShell header substitution should therefore work; query-parameter
 substitution is not needed.
 
