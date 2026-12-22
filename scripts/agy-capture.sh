@@ -3,7 +3,7 @@
 set -euo pipefail
 
 readonly DUMMY_DEFAULT='AIzaDUMMY-not-a-real-key-0000000000000'
-readonly AGY_IMAGE='quay.io/danclark/agy-sandbox:1.6.1'
+readonly AGY_IMAGE='quay.io/danclark/agy-sandbox:1.6.2'
 readonly MITM_IMAGE='docker.io/mitmproxy/mitmproxy:12.2.1'
 
 allow_real=false
