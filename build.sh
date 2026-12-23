@@ -12,7 +12,7 @@
 set -euo pipefail
 
 IMAGE_REPO="${IMAGE_REPO:-quay.io/danclark/agy-sandbox}"
-AGY_VERSION="${AGY_VERSION:-1.6.2}"
+AGY_VERSION="${AGY_VERSION:-1.6.3}"
 AUTHFILE="${AUTHFILE:-$HOME/quay-pull-secret.json}"
 # An arbitrary non-root UID with no passwd entry, like restricted-v2 assigns.
 TEST_UID="${TEST_UID:-1000870000}"

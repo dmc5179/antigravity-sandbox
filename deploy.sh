@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly DEFAULT_IMAGE="quay.io/danclark/agy-sandbox:1.6.2"
+readonly DEFAULT_IMAGE="quay.io/danclark/agy-sandbox:1.6.3"
 readonly OPEN_SHELL_NAMESPACE="openshell-agy"
 readonly OPEN_SHELL_RELEASE="openshell"
 
