@@ -29,6 +29,10 @@ instead of duplicating them:
 oc apply -k deploy/workbench/                     # RHOAI workbench (separate path)
 ```
 
+Step-by-step guides: [docs/build.md](docs/build.md) (build, push, pin
+digests) and [docs/deploy.md](docs/deploy.md) (prerequisites, key, apply,
+verify, connect, delete for each mode).
+
 Use an OpenShell mode for anything beyond a quick trial; see
 [Deploy](#deploy) and [docs/security-posture.md](docs/security-posture.md).
 
@@ -90,9 +94,10 @@ user namespace can still exercise an arbitrary, non-root container UID within
 the runner's subordinate UID range; local tests retain the OpenShift-like
 default UID.
 
-Publishing remains manual: run `./build.sh all push`, update the image digest
-in `deploy/workbench/notebook.yaml`, and rerun the cluster tests in
-`docs/test-plan.md`. The bump run's summary lists these steps.
+Publishing remains manual: run `./build.sh all push`, then
+`scripts/pin-images.sh` to pin the deployments to the pushed digests, and
+rerun the cluster tests in `docs/test-plan.md` (see
+[docs/build.md](docs/build.md)). The bump run's summary lists these steps.
 
 ## Deploy
 
@@ -119,15 +124,10 @@ and hasn't been seen yet. The explicit
 See [docs/security-posture.md](docs/security-posture.md) for what a compromised
 `agy` can and can't do in each mode.
 
-For the direct Sandbox modes, create the namespace and API-key Secret first:
-
-```bash
-oc new-project agy-sandbox
-oc -n agy-sandbox create secret generic gemini-api-key \
-  --from-literal=GEMINI_API_KEY="$GEMINI_API_KEY"
-./deploy.sh apply
-oc -n agy-sandbox exec -it agy -- agy
-```
+Each mode's full sequence (key or provider, apply, verify, connect, delete) is
+in [docs/deploy.md](docs/deploy.md). The direct Sandbox modes need the
+`agy-sandbox` namespace and a `gemini-api-key` Secret first. The OpenShell
+modes need the key seeded with `scripts/seed-gemini-provider.sh`.
 
 `deploy.sh` also supports `delete` and fully offline `render` actions. Add
 `--egress-firewall` for a namespace-wide Google API allowlist, `--avoid-gpu`

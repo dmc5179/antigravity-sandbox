@@ -40,7 +40,10 @@ and Kata.
 - The swap was proven with an echo test: a test provider with the same header
   style stored a fake marker, and an echo server in the cluster received the
   marker while the sandbox held only the placeholder.
-- **Not yet run:** a real Gemini key end to end.
+- 2026-12-28, agy 1.6.4 on Kata: a real free-tier key in the provider got
+  HTTP 429 (quota) from Google rather than 400 (invalid key), with only the
+  placeholder in the sandbox. A successful reply needs a billed key and
+  hasn't been run.
 
 Seed the gateway once, or rerun the script to rotate the key. The script reads
 the key from its environment, passes only the environment-variable name to the
