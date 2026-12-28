@@ -304,3 +304,11 @@ Image `agy-sandbox:1.6.4` (`sha256:835597f4…`), OpenShell 0.1.7.
   the host is Electron, and the chat needs auth state `signedIn`. So the hub
   can't run on an API key alone in 1.6.4, and the web UI isn't usable with
   provider-style key handling.
+- **Workbench on 1.6.4:** `oc apply -k deploy/workbench/` moved the
+  workbench from `workbench-1.6.1` to `workbench-1.6.4` (`sha256:3400457d…`)
+  and added `consumerOnboardingComplete` to the settings ConfigMap. The home
+  PVC and the NetworkPolicies were unchanged. `scripts/verify.sh --mode
+  workbench` passed 5/5 and `agy --version` reported 1.6.4. The token mask
+  still held: the agy container's service-account directory was empty and a
+  tokenless SelfSubjectReview got 403, while `kube-rbac-proxy` kept its
+  token. Placeholder key only.
