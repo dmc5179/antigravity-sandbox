@@ -9,15 +9,30 @@ readonly MITM_IMAGE='docker.io/mitmproxy/mitmproxy:12.2.1'
 allow_real=false
 force_http1=false
 output=/tmp/agy-requests.jsonl
+prompt='Reply with pong'
+skip_permissions=false
+model=
 
 usage() {
-    echo "usage: $0 [--allow-real-key] [--http1] [--output FILE]" >&2
+    echo "usage: $0 [--allow-real-key] [--http1] [--output FILE] [--prompt TEXT] [--model NAME] [--skip-permissions]" >&2
+    echo "  The key comes from AGY_CAPTURE_API_KEY_FILE or AGY_CAPTURE_API_KEY (default: a dummy key)." >&2
 }
 
 while (($#)); do
     case $1 in
         --allow-real-key) allow_real=true; shift ;;
         --http1) force_http1=true; shift ;;
+        --skip-permissions) skip_permissions=true; shift ;;
+        --model)
+            (($# >= 2)) || { usage; exit 2; }
+            model=$2
+            shift 2
+            ;;
+        --prompt)
+            (($# >= 2)) || { usage; exit 2; }
+            prompt=$2
+            shift 2
+            ;;
         --output)
             (($# >= 2)) || { usage; exit 2; }
             output=$2
@@ -28,7 +43,11 @@ while (($#)); do
     esac
 done
 
-capture_key=${AGY_CAPTURE_API_KEY:-$DUMMY_DEFAULT}
+if [[ -n ${AGY_CAPTURE_API_KEY_FILE:-} ]]; then
+    capture_key=$(tr -d '\n' <"$AGY_CAPTURE_API_KEY_FILE")
+else
+    capture_key=${AGY_CAPTURE_API_KEY:-$DUMMY_DEFAULT}
+fi
 if [[ $capture_key != AIzaDUMMY* && $allow_real != true ]]; then
     echo 'refusing non-dummy key; pass --allow-real-key to override' >&2
     exit 2
@@ -49,6 +68,12 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# Keys reach the containers through the environment (`-e NAME`), never argv.
+export CAPTURE_API_KEY="$capture_key" GEMINI_API_KEY="$capture_key"
+agy_args=(agy -p "$prompt" --print-timeout 60s --output-format json)
+$skip_permissions && agy_args+=(--dangerously-skip-permissions)
+[[ -n $model ]] && agy_args+=(--model "$model")
+
 podman image exists "$AGY_IMAGE"
 podman image exists "$MITM_IMAGE"
 podman network create "$network" >/dev/null
@@ -62,7 +87,7 @@ if [[ $force_http1 == true ]]; then
 fi
 
 podman run -d --name "$proxy" --network "$network" --network-alias proxy \
-    -e CAPTURE_API_KEY="$capture_key" \
+    -e CAPTURE_API_KEY \
     -v "$capture_dir:/capture:z" \
     -v "$repo_dir/scripts/agy-mitm-addon.py:/addon.py:ro,z" \
     "$MITM_IMAGE" "${mitm_args[@]}" >/dev/null
@@ -76,13 +101,13 @@ timeout 20 bash -c \
 set +e
 timeout 90 podman run --rm --name "$client" --network "$network" \
     --userns="keep-id:uid=$(id -u),gid=0" --user "$(id -u):0" \
-    -e GEMINI_API_KEY="$capture_key" \
+    -e GEMINI_API_KEY \
     -e HTTPS_PROXY=http://proxy:8080 -e HTTP_PROXY=http://proxy:8080 \
     -e SSL_CERT_FILE=/ca/mitmproxy-ca-cert.pem \
     -v "$repo_dir/deploy/base/settings.json:/etc/agy/settings.json:ro,Z" \
     -v "$capture_dir/mitmproxy-ca-cert.pem:/ca/mitmproxy-ca-cert.pem:ro,z" \
-    "$AGY_IMAGE" agy -p 'Reply with pong' --print-timeout 60s \
-    --output-format json >"$capture_dir/agy-output.txt" 2>&1
+    "$AGY_IMAGE" "${agy_args[@]}" \
+    >"$capture_dir/agy-output.txt" 2>&1
 agy_rc=$?
 set -e
 

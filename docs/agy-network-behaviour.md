@@ -1,4 +1,4 @@
-# Antigravity CLI network behavior (1.5.32, 1.6.0 and 1.6.1)
+# Antigravity CLI network behavior (1.5.32 to 1.6.4)
 
 Measured locally on 2026-12-17 with
 `quay.io/danclark/agy-sandbox:1.5.32` (`agy --version` reported `1.5.32`) and
@@ -46,6 +46,22 @@ one `POST /v1beta/models/gemini-3.1-pro-preview:streamGenerateContent` with the
 key only in `x-goog-api-key` (Google returned 400), plus two keyless
 `POST play.googleapis.com/log` calls, over HTTP/2 and over HTTP/1.1.
 
+### Rerun on 1.6.4, and a real key
+
+Rerun locally on 2026-12-28 with `quay.io/danclark/agy-sandbox@sha256:835597f4…`
+(agy 1.6.4), dummy key, both capture modes. The default model is now
+`gemini-4-neon`: one `POST /v1beta/models/gemini-4-neon:streamGenerateContent`
+with the key only in `x-goog-api-key` (400), plus two keyless
+`POST play.googleapis.com/log` calls. The path still matches the provider's
+POST-only rule.
+
+The same capture with a real key from a personal Google account (free tier)
+returned HTTP 429: Google accepted the key, but the free tier's request and
+token quota for `gemini-4-neon` is 0. agy offered no other model for that
+account, so a successful turn needs a key from a project with billing. Tool
+use and web-fetch prompts stopped at the same 429, so the endpoints of a
+successful session are still unmeasured.
+
 ### Interactive mode and telemetry (1.6.0)
 
 In a local interactive run on 2026-12-18 (dummy key, first-run screens
@@ -71,7 +87,7 @@ does not require HTTP/2 and accepts an HTTP/1.1 REST proxy for this operation.
 ## OpenShell implications
 
 The `auth_style: header` and `header_name: x-goog-api-key` settings in
-`deploy/openshell/gemini-provider-profile.yaml` match agy 1.5.32's, 1.6.0's and 1.6.1's measured
+`deploy/openshell/gemini-provider-profile.yaml` match agy 1.5.32 to 1.6.4's measured
 behavior. OpenShell header substitution should therefore work; query-parameter
 substitution is not needed.
 
@@ -110,3 +126,17 @@ AGY_CAPTURE_API_KEY=not-a-dummy scripts/agy-capture.sh
 
 The script defaults to the fixed dummy key. It refuses a key without the dummy
 prefix unless the caller explicitly passes `--allow-real-key`.
+
+With a real key, read it from a file readable only by you, so it never appears
+in shell history or in any process's arguments. The script passes keys to the
+containers through the environment (`podman run -e NAME`), not on the command
+line, and saves only header and query names:
+
+```bash
+AGY_CAPTURE_API_KEY_FILE=~/.config/agy-test/gemini-key \
+  scripts/agy-capture.sh --allow-real-key --output /tmp/agy-real.jsonl \
+  --skip-permissions --prompt 'Run `uname -s` with your shell tool and reply with the output.'
+```
+
+`--prompt` replaces the default "Reply with pong", `--skip-permissions` lets
+agy run tools without asking, and `--model` selects a model.

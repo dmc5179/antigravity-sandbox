@@ -81,6 +81,6 @@ jobs:
           Smoke test passed for both images. Manual follow-up:
 
           - \`./build.sh all push\` locally
-          - update the image digest in \`deploy/workbench/notebook.yaml\`
+          - \`scripts/pin-images.sh\` to pin the pushed digests (deploy.sh, deploy/base, workbench)
           - re-run cluster tests (\`docs/test-plan.md\`)
           EOF

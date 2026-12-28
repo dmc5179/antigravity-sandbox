@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly DEFAULT_IMAGE="quay.io/danclark/agy-sandbox:1.6.4"
+# pinned: agy 1.6.4 (scripts/pin-images.sh)
+readonly DEFAULT_IMAGE="quay.io/danclark/agy-sandbox@sha256:835597f40b436f3997803f6f588ca509fc6f574236a17c0b5c3067d3e96f21dd"
 readonly OPEN_SHELL_NAMESPACE="openshell-agy"
 readonly OPEN_SHELL_RELEASE="openshell"
 
@@ -225,7 +226,7 @@ write_overlay() {
       $egress_firewall && printf '%s\n' '  - ../components/egress-firewall'
       $avoid_gpu && printf '%s\n' '  - ../components/avoid-gpu'
     fi
-    printf '%s\n' 'images:' "  - name: \"$DEFAULT_IMAGE\"" \
+    printf '%s\n' 'images:' "  - name: \"${DEFAULT_IMAGE%%[@:]*}\"" \
       "    newName: \"$image_name\"" "    $image_field: \"$image_value\""
   } >"$overlay"
 }

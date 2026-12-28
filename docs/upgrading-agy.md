@@ -26,13 +26,17 @@ builds reproducible and ensures that downloaded releases are checksum-verified.
    ./build.sh all push
    ```
 
-4. Get the pushed workbench digest and replace all three workbench image digest
-   references in `deploy/workbench/notebook.yaml`:
+4. Pin the pushed digests. Deployments reference images by digest only,
+   because a tag on quay.io can be moved:
 
    ```bash
-   skopeo inspect --no-creds --format '{{.Digest}}' \
-     docker://quay.io/danclark/agy-sandbox:workbench-<version>
+   scripts/pin-images.sh
    ```
+
+   It updates `DEFAULT_IMAGE` in `deploy.sh`, the image in
+   `deploy/base/sandbox.yaml`, and the three workbench references in
+   `deploy/workbench/notebook.yaml`. Until you run it, those files keep
+   pointing at the previous release, which stays deployable.
 
 5. Redeploy sandboxes with the appropriate `./deploy.sh ... apply` command.
    Restart the Notebook from the RHOAI dashboard so the workbench uses the new

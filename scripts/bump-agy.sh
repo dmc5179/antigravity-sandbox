@@ -80,8 +80,6 @@ readonly PIN_FILES=(
     Containerfile
     workbench/Containerfile
     build.sh
-    deploy.sh
-    deploy/base/sandbox.yaml
     scripts/verify.sh
     scripts/agy-capture.sh
 )
@@ -113,6 +111,6 @@ done
 
 printf 'Updated agy pin to %s in:\n' "$latest_version"
 printf '  %s\n' "${version_files[@]}"
-printf '\nWorkbench image digests were not changed. After ./build.sh all push, inspect the pushed image with:\n'
-printf "  skopeo inspect --no-creds --format '{{.Digest}}' 'docker://quay.io/danclark/agy-sandbox:workbench-%s'\n" "$latest_version"
-printf 'Then replace all workbench image digest references in deploy/workbench/notebook.yaml.\n'
+printf '\nDeployed image digests were not changed: deploy.sh, deploy/base and the\n'
+printf 'workbench still use the previous release until you run:\n'
+printf '  ./build.sh all push && scripts/pin-images.sh\n'
