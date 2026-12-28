@@ -145,8 +145,18 @@ runtimes accepted the policy, and a write under `/usr` was denied.
   The hub UI also offers "Sign in with Google" (seen on 1.6.4 with a
   placeholder key). A completed sign-in would leave a Google account
   credential inside the sandbox, outside the provider's protection, so don't
-  sign in there. In the one test the OAuth callback port wasn't tunneled,
-  sign-in failed, and nothing was stored.
+  sign in there. agy's OAuth callback listens on a random `localhost` port
+  inside the sandbox, and the tunnel carries only the hub port, so sign-in
+  can't complete through it. In the one test it failed with "connection
+  refused" and nothing was stored.
+- **The OpenShell gateway logs exec command lines.** The gateway (`openshell-0`)
+  logs a `command_preview` of every `openshell sandbox exec` at INFO, so
+  anything passed as an exec argument ends up in the gateway pod's logs,
+  readable by anyone with `pods/log` in the gateway namespace. Seed
+  credentials only through `provider create/update --credential NAME`, which
+  reads the value from the environment (tested: a real key seeded that way
+  appeared in no gateway, supervisor or workload pod log). Never type a
+  secret into an exec command.
 - **Allowed doesn't mean harmless.** In modes 2 and 4 the provider allows only
   `POST /v1beta/models/*:streamGenerateContent` (tested: other methods and
   paths get an L7 403). `agy` can still send any prompt or content to any
