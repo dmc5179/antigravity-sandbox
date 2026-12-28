@@ -268,3 +268,31 @@ Images `agy-sandbox:1.6.1` (`sha256:3d86abe8…`) and `workbench-1.6.1`
   went straight to the folder-trust question. That question was left
   unanswered. agy then rewrote `onboarding.json` with
   `consumerOnboardingComplete: true`.
+
+## agy 1.6.4: web UI tunnels and a real key through the provider (2026-12-28)
+
+Image `agy-sandbox:1.6.4` (`sha256:835597f4…`), OpenShell 0.1.7.
+
+- **Web UI, mode 1 (`oc port-forward`):** `scripts/agy-ui.sh start --mode
+  sandbox` started `agy --hub` in the pod and tunneled 127.0.0.1:4400. The
+  page returned 200, a wrong `Host` header got 401, the URL file was mode
+  600, and the token wasn't in the pod logs. In a browser the UI showed
+  "Sign in with Google" (the pod held a placeholder key). The OAuth redirect
+  went to an untunneled `localhost` port and failed, and nothing was stored
+  under `~/.gemini`.
+- **Web UI, OpenShell on Kata (`openshell forward`):** the same checks
+  passed. The gateway log (`openshell-0`) records a preview of every
+  `sandbox exec` command line; the hub token isn't in any of them.
+- **Real key through the provider, OpenShell on Kata:** a personal
+  free-tier key was seeded into provider `gemini` from an environment
+  variable, used for one `agy -p` call and replaced with the placeholder
+  about 40 seconds later. Google answered HTTP 429 `RESOURCE_EXHAUSTED`
+  (free-tier limit 0 for `gemini-4-neon`) rather than the 400
+  `API_KEY_INVALID` a placeholder gets, so the key the proxy substituted was
+  accepted. The supervisor allowed only `POST
+  /v1beta/models/gemini-4-neon:streamGenerateContent` under
+  `_provider_gemini` at L7 and denied `play.googleapis.com`. The sandbox's
+  `GEMINI_API_KEY` still started with `openshell:resolve:env:`. A
+  fixed-string search for the key found it in none of the gateway,
+  supervisor or workload pod logs, or in the local outputs. A successful
+  model reply still needs billing on the key's project.

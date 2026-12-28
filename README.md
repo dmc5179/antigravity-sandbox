@@ -111,7 +111,10 @@ In the direct Sandbox and workbench modes, the Gemini key is visible to the
 agent. The OpenShell modes now attach a provider so the sandbox should hold
 only a placeholder while the supervisor supplies the real key to the Gemini
 API. The placeholder and the swap (with an echo server and a fake key) were
-tested on the cluster; a real Gemini key hasn't been tried yet. The explicit
+tested on the cluster. A real key seeded into the provider was accepted by
+Google too (HTTP 429, free-tier quota; a placeholder gets 400) while the
+sandbox still held only the placeholder. A successful reply needs a billed key
+and hasn't been seen yet. The explicit
 `--key-in-sandbox` compatibility flag restores the old, exposed-key behavior.
 See [docs/security-posture.md](docs/security-posture.md) for what a compromised
 `agy` can and can't do in each mode.
@@ -140,6 +143,49 @@ an additional namespace-wide layer.
 | `deploy/kata/` | Pointer to the Kata install in openshell-openshift (`kata/aws-nested/`) |
 | `deploy/openshell/` | OpenShell policy, gateway Kata values, environment template, and install guide |
 | `deploy/workbench/` | Separate RHOAI workbench deployment; not used by `deploy.sh` |
+
+### Web UI (`agy --hub`)
+
+agy can serve a web UI instead of its terminal UI. `scripts/agy-ui.sh` starts
+it inside the sandbox and opens a tunnel from your workstation, so nothing is
+exposed on the cluster: no Service, Route, or new egress.
+
+```bash
+# OpenShell modes (tunnel over the gateway, with your OpenShell login)
+scripts/agy-ui.sh start --mode openshell
+# Modes 1 and 3 (oc port-forward; needs pods/portforward in agy-sandbox)
+scripts/agy-ui.sh start --mode sandbox --kubeconfig "$KUBECONFIG"
+```
+
+`start` prints `http://localhost:4400/#t=<token>`. Open it in a browser on the
+same workstation. The token signs you in, so treat the URL like a password.
+Inside the sandbox it's kept in `~/.agy-hub-url` (mode 600), not in pod logs.
+`url` prints it again, `status` shows what's running, and `stop` closes the
+tunnel and stops the hub.
+
+The hub listens only on 127.0.0.1 in the sandbox and rejects requests whose
+`Host` header names a different host or port, so the local port must match
+the hub's (`--port`, default 4400). Anyone who can `exec` into the sandbox can
+read the URL, which matches what `exec` access already allows. agy's
+`--remote-control` mode isn't used: it needs a Google account sign-in inside
+the sandbox and sends the session through Google's relay.
+
+Tested locally with podman (agy 1.6.4): start, url, status and stop.
+
+Tested on the cluster in mode 1 (agy 1.6.4, with a placeholder key in the
+`gemini-api-key` Secret). Through `oc port-forward` the page loads (HTTP 200),
+a wrong `Host` header gets 401, and the local listener is on 127.0.0.1 only.
+But the UI opens on a "Sign in with Google" page instead of a chat. The OAuth
+redirect goes to `localhost:<random port>`, which isn't tunneled, so sign-in
+fails with "connection refused". Don't complete a Google sign-in from a
+sandbox: it would put a long-lived Google account credential there, which is
+exactly what the provider design avoids. It hasn't been verified whether the
+hub can run on `GEMINI_API_KEY` alone, so treat the web UI as not working yet.
+The same tunnel checks passed in OpenShell mode 2 on Kata over
+`openshell forward` (200, wrong `Host` 401, 127.0.0.1 only, URL file mode 600,
+no token in pod logs). The OpenShell gateway logs a preview of every
+`sandbox exec` command line. The script never puts the token in a command,
+but don't pass secrets as exec arguments.
 
 ### Notes
 

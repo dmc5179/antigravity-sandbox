@@ -27,11 +27,11 @@ Two things decide the answer:
 | 1. Agent Sandbox only (`./deploy.sh apply`) | Read the Gemini key from its environment. Send the key and the workspace to **any public host on port 443**. Write to `/home/agy` and `/workspace`. | Reach cluster services, node or cloud metadata, or private ranges. Get root or capabilities. Use the Kubernetes API. Accept inbound connections. | NetworkPolicy allows only DNS and 443 to public IPs; private, link-local and CGNAT ranges are excluded. The pod runs as non-root with all capabilities dropped, `RuntimeDefault` seccomp and `automountServiceAccountToken: false`. |
 | 1 + `--egress-firewall` | Same as mode 1, except egress is limited to the IPs that `generativelanguage.googleapis.com` resolves to, which can still leak the key (see residual risks). | Reach other internet hosts, unless they're served from the same Google front-end IPs. | An OVN EgressFirewall allows one `dnsName`, then denies `0.0.0.0/0`. |
 | 3. Agent Sandbox on Kata (`--kata`) | Same as mode 1 (or 1 + EgressFirewall). | Same as mode 1. In addition, a kernel or container-runtime exploit lands in a lightweight VM, not on the worker node. | The pod runs in its own VM with its own guest kernel (the `openshell-kata` RuntimeClass, on a dedicated tainted node). Kata changes the *isolation* boundary, not the network or credential posture. |
-| 2. OpenShell (`--openshell`) | Read an OpenShell placeholder from its environment. If provider substitution works as designed, call the Gemini API with the real key, including uploading data under your key. **Placeholder and header swap tested; not yet run with a real Gemini key.** | Read the real key directly. Reach any host other than `generativelanguage.googleapis.com:443`. Let another binary (`curl`, `python`, a dropped script) reach even that host. Read or write outside the allowed paths. Change its own policy. | `deploy.sh` attaches the `gemini` provider. Its profile and the sandbox policy restrict the credential and traffic to the Gemini host and `/usr/local/lib/agy/antigravity`; the supervisor inspects traffic at L7 (`protocol: rest`). `agy` sends the key in the header the profile substitutes. |
+| 2. OpenShell (`--openshell`) | Read an OpenShell placeholder from its environment. Call the Gemini API with the real key, which the supervisor substitutes, including uploading data under your key. **Placeholder, swap and a real key (Google returned 429 quota, not invalid key) tested.** | Read the real key directly. Reach any host other than `generativelanguage.googleapis.com:443`. Let another binary (`curl`, `python`, a dropped script) reach even that host. Read or write outside the allowed paths. Change its own policy. | `deploy.sh` attaches the `gemini` provider. Its profile and the sandbox policy restrict the credential and traffic to the Gemini host and `/usr/local/lib/agy/antigravity`; the supervisor inspects traffic at L7 (`protocol: rest`). `agy` sends the key in the header the profile substitutes. |
 | 4. OpenShell on Kata (`--openshell --kata`) | Same as mode 2. | Same as mode 2, plus the VM boundary from mode 3 around the workload pod. | Kata is the OpenShell gateway's default RuntimeClass. The supervisor pod stays on a regular worker. |
 | RHOAI workbench (`deploy/workbench/`) | Read the Gemini key from its environment. Send it and workspace data to any public IPv4 host on TCP 443. Reach any IPv4 host on TCP 6443 for API reviews. Use whatever the workbench's service account can do. **Policy tested on RHOAI 3.5.** | Reach private, link-local, or CGNAT addresses on TCP 443. Accept connections except through the OpenShift router namespace. | A NetworkPolicy allows router ingress, cluster DNS, broad TCP 6443 for the injected `kube-rbac-proxy`, and public HTTPS. An optional namespace EgressFirewall narrows public egress to the Gemini API. The workbench remains a development environment, not an agent sandbox. |
 
-### The key out of the box: placeholder and swap tested
+### The key out of the box: placeholder, swap and real key tested
 
 In modes 2 and 4, `deploy.sh` now attaches a Gemini *provider*. The intended
 result is that the sandbox sees only a placeholder
@@ -55,8 +55,12 @@ and Kata:
   only the placeholder, and an echo server in the cluster received the marker
   and never the placeholder
   ([test results](test-results-modes.md#provider-key-swap-echo-test-and-spiffe-csi-check-2026-12-17)).
-- **Not yet run:** a real Gemini key end to end. The Gemini runs stored a
-  placeholder, so Google answered `API_KEY_INVALID`.
+- Real key, 2026-12-28 (agy 1.6.4 on Kata): a free-tier key stored in the
+  provider got HTTP 429 (quota) from Google, not the 400 `API_KEY_INVALID`
+  a placeholder gets. The sandbox still held only the placeholder, and the
+  key appeared in no gateway, supervisor or workload pod log
+  ([test results](test-results-modes.md#agy-164-web-ui-tunnels-and-a-real-key-through-the-provider-2026-12-28)).
+  A successful model reply (billed key) hasn't been run.
 
 The opt-in `--key-in-sandbox` flag retains the old behavior for compatibility
 and exposes the real key.
@@ -87,12 +91,12 @@ runtimes accepted the policy, and a write under `/usr` was denied.
 
 ## Residual risks
 
-- **Provider substitution hasn't been run with a real Gemini key.** `agy` sends
-  the key in `x-goog-api-key` (local capture). On the cluster the sandbox saw
-  only a placeholder while OpenShell allowed agy's POST under policy
-  `_provider_gemini`, and an echo test with the same header style showed the
-  proxy replacing the placeholder with the stored value. The step not covered
-  is Google accepting a real key delivered that way. Modes 1, 3, the
+- **Provider substitution is proven up to Google's quota check, not a full
+  reply.** `agy` sends the key in `x-goog-api-key`. On the cluster the sandbox
+  saw only a placeholder, an echo test showed the proxy swapping in the
+  stored value, and a real free-tier key delivered that way got 429 (quota)
+  rather than 400 (invalid key). A billed key's successful turn hasn't been
+  run. Modes 1, 3, the
   workbench, and OpenShell's legacy `--key-in-sandbox` mode still put the real
   key inside the box. Use a dedicated, quota-limited key and rotate it if you
   suspect a leak.
@@ -130,6 +134,19 @@ runtimes accepted the policy, and a write under `/usr` was denied.
   The OpenShell modes deny the host. The workbench sends it, because it
   allows public HTTPS unless its optional EgressFirewall component is
   applied. Modes 1 and 3 send it unless `--egress-firewall` is used.
+- **The web UI's sign-in URL is a bearer credential.** `scripts/agy-ui.sh`
+  runs `agy --hub` on 127.0.0.1 inside the sandbox and tunnels to it with
+  `openshell forward` or `oc port-forward`. No Service, Route or egress is
+  added. Anyone who holds the `#t=` URL and can open a tunnel can drive the
+  agent. The script keeps the URL in `~/.agy-hub-url` (mode 600) rather than
+  in pod logs, so reading it takes the same `exec` access that already
+  allows running agy directly. On a shared workstation, other local users
+  can also reach the forwarded port.
+  The hub UI also offers "Sign in with Google" (seen on 1.6.4 with a
+  placeholder key). A completed sign-in would leave a Google account
+  credential inside the sandbox, outside the provider's protection, so don't
+  sign in there. In the one test the OAuth callback port wasn't tunneled,
+  sign-in failed, and nothing was stored.
 - **Allowed doesn't mean harmless.** In modes 2 and 4 the provider allows only
   `POST /v1beta/models/*:streamGenerateContent` (tested: other methods and
   paths get an L7 403). `agy` can still send any prompt or content to any
