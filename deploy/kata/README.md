@@ -20,6 +20,21 @@ toleration.
 
 The platform repo's node pool label is `openshell.example/kata=true`. Clusters
 installed from this repo before the move used `agy.kata/pool=true`
-(see [docs/test-results-modes.md](../../docs/test-results-modes.md)). Changing
-the label on a live install updates the KataConfig selector, which can trigger
-a MachineConfig rollout, so switch it at reinstall time.
+(see [docs/test-results-modes.md](../../docs/test-results-modes.md)). Moving
+the KataConfig selector on a live install can trigger a MachineConfig rollout
+and reboot the node, so do that at reinstall time.
+
+A live install can move part of the way without a reboot (done on the test
+cluster 2026-12-28; the MCP stayed on the same rendered config):
+
+1. Add `openshell.example/kata=true` to the Kata node and to the Kata
+   MachineSet's `spec.template.spec.metadata.labels` (merge patch, replicas
+   unchanged).
+2. Merge-patch RuntimeClass `openshell-kata` so `scheduling.nodeSelector` is
+   `openshell.example/kata: "true"` (the handler is immutable; scheduling
+   isn't).
+3. Keep `agy.kata/pool=true` on the node and MachineSet while the KataConfig
+   still selects on it.
+
+Mode 3 and OpenShell-on-Kata sandboxes then ran on the Kata node with
+`runtimeClassName: openshell-kata`.
