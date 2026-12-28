@@ -142,8 +142,9 @@ runtimes accepted the policy, and a write under `/usr` was denied.
   in pod logs, so reading it takes the same `exec` access that already
   allows running agy directly. On a shared workstation, other local users
   can also reach the forwarded port.
-  The hub UI also offers "Sign in with Google" (seen on 1.6.4 with a
-  placeholder key). A completed sign-in would leave a Google account
+  In 1.6.4 the hub UI requires "Continue with Google" or "Sign in with SSO"
+  even with a working API key (the API-key mode is enabled only in the
+  desktop app), so the web UI isn't a supported path here. A completed sign-in would leave a Google account
   credential inside the sandbox, outside the provider's protection, so don't
   sign in there. agy's OAuth callback listens on a random `localhost` port
   inside the sandbox, and the tunnel carries only the hub port, so sign-in

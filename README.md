@@ -144,7 +144,16 @@ an additional namespace-wide layer.
 | `deploy/openshell/` | OpenShell policy, gateway Kata values, environment template, and install guide |
 | `deploy/workbench/` | Separate RHOAI workbench deployment; not used by `deploy.sh` |
 
-### Web UI (`agy --hub`)
+### Web UI (`agy --hub`): needs a Google or SSO sign-in
+
+**Not usable with this repo's key handling in agy 1.6.4.** The hub's browser
+UI requires signing in with a Google account or SSO, even when
+`GEMINI_API_KEY` holds a working key (tested locally 2026-12-28: the page
+offered only "Continue with Google" and "Sign in with SSO"). The UI bundle has
+an API-key mode, but its feature flag is enabled only in the desktop (Electron)
+app. Use the terminal UI (`agy` in an exec session) instead. The script and
+notes below are kept for a future agy release that allows API-key auth in the
+hub.
 
 agy can serve a web UI instead of its terminal UI. `scripts/agy-ui.sh` starts
 it inside the sandbox and opens a tunnel from your workstation, so nothing is
@@ -179,9 +188,9 @@ But the UI opens on a "Sign in with Google" page instead of a chat. The OAuth
 redirect goes to `localhost:<random port>`, which isn't tunneled, so sign-in
 fails with "connection refused". Don't complete a Google sign-in from a
 sandbox: it would put a long-lived Google account credential there, which is
-exactly what the provider design avoids. It hasn't been verified whether the
-hub can run on `GEMINI_API_KEY` alone, so treat the web UI as not working yet.
-The same tunnel checks passed in OpenShell mode 2 on Kata over
+exactly what the provider design avoids. A local rerun with a real key showed
+the same sign-in screen, so a working key doesn't help (see the start of this
+section). The same tunnel checks passed in OpenShell mode 2 on Kata over
 `openshell forward` (200, wrong `Host` 401, 127.0.0.1 only, URL file mode 600,
 no token in pod logs). The OpenShell gateway logs a preview of every
 `sandbox exec` command line. The script never puts the token in a command,

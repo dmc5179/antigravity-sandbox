@@ -296,3 +296,11 @@ Image `agy-sandbox:1.6.4` (`sha256:835597f4…`), OpenShell 0.1.7.
   fixed-string search for the key found it in none of the gateway,
   supervisor or workload pod logs, or in the local outputs. A successful
   model reply still needs billing on the key's project.
+- **Web UI with a real key, locally (podman, host network):** `agy --hub`
+  ran with a working free-tier key in `GEMINI_API_KEY` and
+  `consumerOnboardingComplete` set. The browser page showed "Welcome to
+  Antigravity CLI" with only "Continue with Google" and "Sign in with SSO".
+  In the served `main.js`, the `geminiApiKeys` feature is disabled except when
+  the host is Electron, and the chat needs auth state `signedIn`. So the hub
+  can't run on an API key alone in 1.6.4, and the web UI isn't usable with
+  provider-style key handling.
