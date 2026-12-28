@@ -31,7 +31,11 @@ oc apply -k deploy/workbench/                     # RHOAI workbench (separate pa
 
 Step-by-step guides: [docs/build.md](docs/build.md) (build, push, pin
 digests) and [docs/deploy.md](docs/deploy.md) (prerequisites, key, apply,
-verify, connect, delete for each mode).
+verify, connect, delete for each mode). Also:
+[docs/key-handling.md](docs/key-handling.md) (storing, seeding, rotating and
+revoking the Gemini key), [docs/conversation-history.md](docs/conversation-history.md)
+(what agy keeps about conversations and how to wipe it), and
+[docs/image-scanning.md](docs/image-scanning.md) (Trivy scans and SBOMs).
 
 Use an OpenShell mode for anything beyond a quick trial; see
 [Deploy](#deploy) and [docs/security-posture.md](docs/security-posture.md).
