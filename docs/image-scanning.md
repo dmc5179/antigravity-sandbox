@@ -53,3 +53,21 @@ Other CRITICAL findings included `code-server` (two), plus one each in
 default scan and the `--ignore-unfixed` scan exited 1 because of these fixable
 CRITICAL findings. The generated SBOMs contained 134 sandbox components and
 1,462 workbench components.
+
+## Workbench base moved to ODH 3.6 (2026-12-28)
+
+The workbench base was moved from the ODH code-server image on the RHOAI 3.5
+line (built 2026-07-22) to tag `3.6-v1.50` (`sha256:6572648b…`, built
+2026-10-30, the digest in the opendatahub-io/notebooks 3.6 manifest). Scanning
+with `--ignore-unfixed`, fixable CRITICAL findings went from 16 to 13 and
+fixable HIGH from 173 to 84. The rebuilt workbench image scanned the same as
+its base, so the agy layer adds none. The early-access `3.7.ea1-v1.51` base
+had 4 fixable CRITICAL findings but wasn't used, because it's two minor
+releases ahead of the RHOAI 3.5 test cluster.
+
+One CRITICAL finding is a false positive: Trivy reports `code-server` 1.122.1
+with a fix in 4.10.1, but the image runs code-server 4.122.1 (with VS Code
+1.122.1). Trivy is reading VS Code's version number.
+
+The 3.6-based workbench (`workbench-1.6.4`, `sha256:322cfd53…`) passed the local smoke test and is pinned in `notebook.yaml`. It hasn't yet been
+deployed to the cluster.

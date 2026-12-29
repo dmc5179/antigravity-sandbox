@@ -15,9 +15,11 @@ RUN curl -fsSL -o /tmp/agy.tar.gz "${AGY_URL}" \
     && chmod 0755 /usr/local/lib/agy/antigravity
 
 # --- Stage 2: RHOAI code-server workbench ------------------------------------
-# Public UBI-based upstream of the RHOAI 3.5 code-server image; RHOAI
+# Public UBI-based upstream of the RHOAI code-server image; RHOAI
 # registry.redhat.io layers must not be republished on public quay.
-FROM quay.io/opendatahub/odh-workbench-codeserver-datascience-cpu-py312-ubi9@sha256:bde3628d7109eb7c941487ecfe0f616c7034e8ba414cbf4fe44b73eb2e8ae7cc
+# ODH tag 3.6-v1.50 (the opendatahub-io/notebooks 3-6 manifest digest); moved
+# from the 3.5 line on 2026-12-28 to cut fixable CRITICAL CVEs (docs/image-scanning.md).
+FROM quay.io/opendatahub/odh-workbench-codeserver-datascience-cpu-py312-ubi9@sha256:6572648bed204a19c014ee48aa1091c0fddffdd6bc08e60c7d2818917d0d1e67
 
 ARG AGY_VERSION=1.6.4
 LABEL name="agy-workbench" \
