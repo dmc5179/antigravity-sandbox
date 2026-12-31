@@ -3,7 +3,7 @@
 set -uo pipefail
 
 # The pinned agy version. scripts/bump-agy.sh rewrites this line.
-readonly AGY_VERSION="1.6.6"
+readonly AGY_VERSION="1.6.7"
 
 usage() {
   cat <<'EOF'
